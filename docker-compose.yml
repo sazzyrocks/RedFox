@@ -1,0 +1,112 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: redfox-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-redfox}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-redfox}
+      POSTGRES_DB: ${POSTGRES_DB:-redfox}
+    volumes:
+      - redfox_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-redfox} -d ${POSTGRES_DB:-redfox}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: redfox-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redfox_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  # ---------------------------------------------------------------------------
+  # Full-stack containers (opt-in via: docker compose --profile fullstack up --build)
+  # ---------------------------------------------------------------------------
+  backend:
+    profiles: ["fullstack"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: redfox-backend
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: ${PORT:-4000}
+      DATABASE_URL: postgresql://redfox:redfox@postgres:5432/redfox
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-secret}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-yfinance}
+      ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:8000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+
+  frontend:
+    profiles: ["fullstack"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: redfox-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:4000}
+    depends_on:
+      - backend
+
+  # ---------------------------------------------------------------------------
+  # Python FastAPI ML Service (Scikit-learn, XGBoost, PyTorch LSTM, Ensemble)
+  # Run via: docker compose --profile ml up --build (or --profile fullstack)
+  # ---------------------------------------------------------------------------
+  ml-service:
+    profiles: ["fullstack", "ml"]
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    container_name: redfox-ml-service
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      REDIS_URL: redis://redis:6379
+      MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-yfinance}
+      ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY:-}
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
+      ARTIFACT_DIR: /app/artifacts
+    volumes:
+      - redfox_ml_artifacts:/app/artifacts
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5).read()\" || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  redfox_pgdata:
+  redfox_redisdata:
+  redfox_ml_artifacts:
