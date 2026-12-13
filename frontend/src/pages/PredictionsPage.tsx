@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -43,6 +43,17 @@ export function PredictionsPage() {
   const [loadingChart, setLoadingChart] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const abortRef = useRef<AbortController | null>(null);
+  const lastAutoKeyRef = useRef('');
+  const skipAutoKeyRef = useRef<string | null>(null);
+  const modelRef = useRef(model);
+
+  useEffect(() => {
+    modelRef.current = model;
+  }, [model]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   useEffect(() => {
     setTickerInput(selectedTicker);
   }, [selectedTicker]);
@@ -63,9 +74,9 @@ export function PredictionsPage() {
         if (listRes.status === 'fulfilled') {
           const list = listRes.value.predictions ?? [];
           setRecentHistory(list);
-          if (list.length > 0 && !prediction) {
-            setPrediction(list[0]);
-          }
+          setPrediction((prev) =>
+            prev && prev.ticker === selectedTicker ? prev : (list[0] ?? null)
+          );
         }
       })
       .finally(() => {
@@ -77,33 +88,64 @@ export function PredictionsPage() {
     };
   }, [selectedTicker]);
 
-  const handleGenerate = async (e?: FormEvent) => {
+  const runPrediction = useCallback(
+    async (symbol: string, horizon: number, modelId: ModelName) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setGenerating(true);
+      setError(null);
+
+      try {
+        const genRes = await api.predictions.generate(
+          { ticker: symbol, horizonDays: horizon, model: modelId },
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        setPrediction(genRes.prediction);
+        setRecentHistory((prev) => [
+          genRes.prediction,
+          ...prev.filter((p) => p.id !== genRes.prediction.id),
+        ]);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : 'Failed to generate prediction');
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setGenerating(false);
+        }
+      }
+    },
+    []
+  );
+
+  // Auto-run the forecast whenever the ticker or horizon changes (plus the first load).
+  useEffect(() => {
+    const key = `${selectedTicker}:${horizonDays}`;
+    if (lastAutoKeyRef.current === key) return;
+    lastAutoKeyRef.current = key;
+    if (skipAutoKeyRef.current === key) {
+      skipAutoKeyRef.current = null;
+      return;
+    }
+    void runPrediction(selectedTicker, horizonDays, modelRef.current);
+  }, [selectedTicker, horizonDays, runPrediction]);
+
+  const handleGenerate = (e?: FormEvent) => {
     if (e) e.preventDefault();
     const targetTicker = tickerInput.trim().toUpperCase() || selectedTicker;
-    setSelectedTicker(targetTicker);
-    setGenerating(true);
-    setError(null);
-
-    try {
-      const [genRes, analysisRes] = await Promise.all([
-        api.predictions.generate({
-          ticker: targetTicker,
-          horizonDays,
-          model,
-        }),
-        api.market.analysis(targetTicker, '3mo'),
-      ]);
-      setPrediction(genRes.prediction);
-      setAnalysis(analysisRes);
-      setRecentHistory((prev) => [
-        genRes.prediction,
-        ...prev.filter((p) => p.id !== genRes.prediction.id),
-      ]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to generate prediction');
-    } finally {
-      setGenerating(false);
+    if (targetTicker !== selectedTicker) {
+      skipAutoKeyRef.current = `${targetTicker}:${horizonDays}`;
     }
+    setSelectedTicker(targetTicker);
+    void runPrediction(targetTicker, horizonDays, model);
+  };
+
+  const cancelGeneration = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setGenerating(false);
   };
 
   const forecastCone = useMemo<ForecastCone | null>(() => {
@@ -149,10 +191,10 @@ export function PredictionsPage() {
       {/* Page Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-lg font-semibold tracking-tight text-[#E6EAF0]">
+          <h1 className="text-lg font-semibold tracking-tight text-[#E8EFF7]">
             Price Predictions
           </h1>
-          <span className="text-xs text-[#8B949E]">
+          <span className="text-xs text-[#A5B3C4]">
             Confidence-bounded horizon forecasts &amp; feature attribution
           </span>
         </div>
@@ -171,7 +213,7 @@ export function PredictionsPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 py-2.5 text-xs text-[#EF4444]"
+          className="rounded-md border border-[#F87171]/40 bg-[#F87171]/10 px-3.5 py-2.5 text-xs text-[#F87171]"
         >
           {error}
         </div>
@@ -183,13 +225,13 @@ export function PredictionsPage() {
         <div className="w-full shrink-0 space-y-4 lg:w-80">
           <form
             onSubmit={handleGenerate}
-            className="divide-y divide-[#1E2430] overflow-hidden rounded-md border border-[#1E2430] bg-[#101319]"
+            className="divide-y divide-[#1D2836] overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]"
           >
             {/* Ticker Input + Quick Symbols */}
             <div className="space-y-2.5 p-3.5">
               <label
                 htmlFor="pred-ticker"
-                className="block text-[11px] font-semibold uppercase tracking-wider text-[#8B949E]"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-[#A5B3C4]"
               >
                 Ticker Symbol
               </label>
@@ -202,7 +244,7 @@ export function PredictionsPage() {
                 spellCheck={false}
                 autoCapitalize="characters"
                 required
-                className="h-9 w-full rounded-md border border-[#1E2430] bg-[#0B0D11] px-2.5 font-mono-num text-sm font-semibold uppercase text-[#E6EAF0] focus:border-[#EA4B17] focus:outline-none"
+                className="h-9 w-full rounded-md border border-[#1D2836] bg-[#080D14] px-2.5 font-mono-num text-sm font-semibold uppercase text-[#E8EFF7] focus:border-[#4CC3F7] focus:outline-none"
               />
               <div className="flex flex-wrap gap-1">
                 {QUICK_TICKERS.map((sym) => (
@@ -216,8 +258,8 @@ export function PredictionsPage() {
                     className={cn(
                       'rounded-md border px-2 py-0.5 font-mono-num text-[11px] font-medium transition-colors',
                       tickerInput === sym
-                        ? 'border-[#EA4B17] bg-[#161B23] text-[#E6EAF0]'
-                        : 'border-[#1E2430] bg-[#0B0D11] text-[#8B949E] hover:text-[#E6EAF0]'
+                        ? 'border-[#4CC3F7] bg-[#141D28] text-[#E8EFF7]'
+                        : 'border-[#1D2836] bg-[#080D14] text-[#A5B3C4] hover:text-[#E8EFF7]'
                     )}
                   >
                     {sym}
@@ -228,10 +270,10 @@ export function PredictionsPage() {
 
             {/* Horizon Segmented Bar */}
             <fieldset className="space-y-2 p-3.5">
-              <legend className="text-[11px] font-semibold uppercase tracking-wider text-[#8B949E]">
+              <legend className="text-[11px] font-semibold uppercase tracking-wider text-[#A5B3C4]">
                 Horizon
               </legend>
-              <div className="grid grid-cols-3 divide-x divide-[#1E2430] overflow-hidden rounded-md border border-[#1E2430] bg-[#0B0D11]">
+              <div className="grid grid-cols-3 divide-x divide-[#1D2836] overflow-hidden rounded-md border border-[#1D2836] bg-[#080D14]">
                 {HORIZONS.map((h) => (
                   <button
                     key={h}
@@ -241,8 +283,8 @@ export function PredictionsPage() {
                     className={cn(
                       'h-8 font-mono-num text-xs font-medium transition-colors',
                       horizonDays === h
-                        ? 'border-b-2 border-b-[#EA4B17] bg-[#161B23] text-[#E6EAF0]'
-                        : 'border-b-2 border-b-transparent text-[#8B949E] hover:bg-[#101319] hover:text-[#E6EAF0]'
+                        ? 'border-b-2 border-b-[#4CC3F7] bg-[#141D28] text-[#E8EFF7]'
+                        : 'border-b-2 border-b-transparent text-[#A5B3C4] hover:bg-[#0E151E] hover:text-[#E8EFF7]'
                     )}
                   >
                     {h}D
@@ -253,10 +295,10 @@ export function PredictionsPage() {
 
             {/* Model Selector Rows */}
             <fieldset className="space-y-2 p-3.5">
-              <legend className="text-[11px] font-semibold uppercase tracking-wider text-[#8B949E]">
+              <legend className="text-[11px] font-semibold uppercase tracking-wider text-[#A5B3C4]">
                 Model Architecture
               </legend>
-              <div className="divide-y divide-[#1E2430] overflow-hidden rounded-md border border-[#1E2430] bg-[#0B0D11]">
+              <div className="divide-y divide-[#1D2836] overflow-hidden rounded-md border border-[#1D2836] bg-[#080D14]">
                 {MODELS.map((m) => {
                   const selected = model === m.id;
                   return (
@@ -268,12 +310,12 @@ export function PredictionsPage() {
                       className={cn(
                         'flex w-full items-center justify-between px-3 py-2 text-left transition-colors',
                         selected
-                          ? 'border-l-2 border-l-[#EA4B17] bg-[#161B23] text-[#E6EAF0]'
-                          : 'border-l-2 border-l-transparent text-[#8B949E] hover:bg-[#101319] hover:text-[#E6EAF0]'
+                          ? 'border-l-2 border-l-[#4CC3F7] bg-[#141D28] text-[#E8EFF7]'
+                          : 'border-l-2 border-l-transparent text-[#A5B3C4] hover:bg-[#0E151E] hover:text-[#E8EFF7]'
                       )}
                     >
                       <span className="text-xs font-medium">{m.label}</span>
-                      <span className="text-[11px] text-[#8B949E]">{m.subtitle}</span>
+                      <span className="text-[11px] text-[#A5B3C4]">{m.subtitle}</span>
                     </button>
                   );
                 })}
@@ -281,32 +323,45 @@ export function PredictionsPage() {
             </fieldset>
 
             {/* Submit Action */}
-            <div className="p-3.5">
+            <div className="space-y-2 p-3.5">
               <button
                 type="submit"
                 disabled={generating}
-                className="flex h-9 w-full items-center justify-center rounded-md bg-[#EA4B17] px-4 text-xs font-medium text-white transition-colors hover:bg-[#d64212] disabled:opacity-60"
+                className="flex h-9 w-full items-center justify-center rounded-md bg-[#4CC3F7] px-4 text-xs font-medium text-[#04121C] transition-colors hover:bg-[#6FD2F9] disabled:opacity-60"
               >
                 {generating ? 'Running Forecast...' : 'Generate Prediction'}
               </button>
+              {generating ? (
+                <button
+                  type="button"
+                  onClick={cancelGeneration}
+                  className="flex h-8 w-full items-center justify-center rounded-md border border-[#1D2836] bg-[#080D14] text-[11px] font-medium text-[#A5B3C4] transition-colors hover:border-[#F87171]/50 hover:text-[#F87171]"
+                >
+                  Stop Forecast
+                </button>
+              ) : (
+                <p className="text-center text-[10px] leading-relaxed text-[#7E8FA3]">
+                  Auto-runs when ticker or horizon changes
+                </p>
+              )}
             </div>
           </form>
 
           {/* Recent Runs */}
           {recentHistory.length > 0 && (
             <section
-              className="overflow-hidden rounded-md border border-[#1E2430] bg-[#101319]"
+              className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]"
               aria-labelledby="recent-forecasts-heading"
             >
-              <div className="border-b border-[#1E2430] px-3.5 py-2.5">
+              <div className="border-b border-[#1D2836] px-3.5 py-2.5">
                 <h2
                   id="recent-forecasts-heading"
-                  className="text-[11px] font-semibold uppercase tracking-wider text-[#8B949E]"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-[#A5B3C4]"
                 >
                   Recent {selectedTicker} Runs
                 </h2>
               </div>
-              <div className="divide-y divide-[#1E2430]">
+              <div className="divide-y divide-[#1D2836]">
                 {recentHistory.slice(0, 4).map((item) => (
                   <button
                     key={item.id}
@@ -315,15 +370,15 @@ export function PredictionsPage() {
                     className={cn(
                       'flex w-full items-center justify-between px-3.5 py-2 text-left text-xs transition-colors',
                       prediction?.id === item.id
-                        ? 'border-l-2 border-l-[#EA4B17] bg-[#161B23]'
-                        : 'border-l-2 border-l-transparent hover:bg-[#161B23]/50'
+                        ? 'border-l-2 border-l-[#4CC3F7] bg-[#141D28]'
+                        : 'border-l-2 border-l-transparent hover:bg-[#141D28]/50'
                     )}
                   >
                     <div>
-                      <div className="font-mono-num font-medium uppercase text-[#E6EAF0]">
+                      <div className="font-mono-num font-medium uppercase text-[#E8EFF7]">
                         {item.model} · {item.horizonDays}D
                       </div>
-                      <div className="font-mono-num text-[11px] text-[#8B949E]">
+                      <div className="font-mono-num text-[11px] text-[#A5B3C4]">
                         {formatDateShort(item.targetDate)}
                       </div>
                     </div>
@@ -331,10 +386,10 @@ export function PredictionsPage() {
                       className={cn(
                         'font-mono-num text-[11px] font-medium',
                         item.direction === 'BULLISH'
-                          ? 'text-[#22C55E]'
+                          ? 'text-[#34D399]'
                           : item.direction === 'BEARISH'
-                            ? 'text-[#EF4444]'
-                            : 'text-[#8B949E]'
+                            ? 'text-[#F87171]'
+                            : 'text-[#A5B3C4]'
                       )}
                     >
                       {item.direction}
@@ -352,18 +407,18 @@ export function PredictionsPage() {
             <>
               {/* Forecast Summary Strip */}
               <section
-                className="overflow-hidden rounded-md border border-[#1E2430] bg-[#101319]"
+                className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]"
                 aria-label="Forecast Summary"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2430] px-4 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1D2836] px-4 py-2.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono-num text-sm font-bold text-[#E6EAF0]">
+                    <span className="font-mono-num text-sm font-bold text-[#E8EFF7]">
                       {prediction.ticker}
                     </span>
-                    <span className="rounded-md border border-[#1E2430] bg-[#0B0D11] px-2 py-0.5 font-mono-num text-[11px] uppercase text-[#8B949E]">
+                    <span className="rounded-md border border-[#1D2836] bg-[#080D14] px-2 py-0.5 font-mono-num text-[11px] uppercase text-[#A5B3C4]">
                       {prediction.model} · {prediction.horizonDays}D
                     </span>
-                    <span className="font-mono-num text-xs text-[#8B949E]">
+                    <span className="font-mono-num text-xs text-[#A5B3C4]">
                       Target {formatDateShort(prediction.targetDate)}
                     </span>
                   </div>
@@ -373,10 +428,10 @@ export function PredictionsPage() {
                     className={cn(
                       'inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 font-mono-num text-xs font-semibold',
                       prediction.direction === 'BULLISH'
-                        ? 'border-[#22C55E]/35 bg-[#22C55E]/10 text-[#22C55E]'
+                        ? 'border-[#34D399]/35 bg-[#34D399]/10 text-[#34D399]'
                         : prediction.direction === 'BEARISH'
-                          ? 'border-[#EF4444]/35 bg-[#EF4444]/10 text-[#EF4444]'
-                          : 'border-[#1E2430] bg-[#161B23] text-[#8B949E]'
+                          ? 'border-[#F87171]/35 bg-[#F87171]/10 text-[#F87171]'
+                          : 'border-[#1D2836] bg-[#141D28] text-[#A5B3C4]'
                     )}
                   >
                     {prediction.direction === 'BULLISH' ? (
@@ -390,33 +445,33 @@ export function PredictionsPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 divide-y divide-[#1E2430] sm:grid-cols-4 sm:divide-y-0 sm:divide-x">
+                <div className="grid grid-cols-2 divide-y divide-[#1D2836] sm:grid-cols-4 sm:divide-y-0 sm:divide-x">
                   <div className="px-4 py-2.5">
-                    <div className="text-[11px] text-[#8B949E]">Base Price</div>
-                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[#E6EAF0]">
+                    <div className="text-[11px] text-[#A5B3C4]">Base Price</div>
+                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[#E8EFF7]">
                       {formatCurrency(prediction.basePrice)}
                     </div>
                   </div>
                   <div className="px-4 py-2.5">
-                    <div className="text-[11px] text-[#8B949E]">Expected Return</div>
+                    <div className="text-[11px] text-[#A5B3C4]">Expected Return</div>
                     <div
                       className={cn(
                         'mt-0.5 font-mono-num text-sm font-semibold',
-                        rangeMetrics.expectedMovePct >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'
+                        rangeMetrics.expectedMovePct >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'
                       )}
                     >
                       {formatPercent(rangeMetrics.expectedMovePct)}
                     </div>
                   </div>
                   <div className="px-4 py-2.5">
-                    <div className="text-[11px] text-[#8B949E]">Model Confidence</div>
-                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[#E6EAF0]">
+                    <div className="text-[11px] text-[#A5B3C4]">Model Confidence</div>
+                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[#E8EFF7]">
                       {formatRatioPercent(prediction.confidence, 1)}
                     </div>
                   </div>
                   <div className="px-4 py-2.5">
-                    <div className="text-[11px] text-[#8B949E]">OOS Accuracy</div>
-                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[#22C55E]">
+                    <div className="text-[11px] text-[#A5B3C4]">OOS Accuracy</div>
+                    <div className="mt-0.5 font-mono-num text-sm font-semibold text-[#34D399]">
                       {prediction.outOfSampleAccuracy !== null
                         ? formatRatioPercent(prediction.outOfSampleAccuracy, 1)
                         : '—'}
@@ -427,11 +482,11 @@ export function PredictionsPage() {
 
               {/* Chart with Forecast Cone */}
               <section
-                className="overflow-hidden rounded-md border border-[#1E2430] bg-[#101319] p-4"
+                className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E] p-4"
                 aria-label="Forecast Cone Chart"
               >
                 {loadingChart && !analysis ? (
-                  <div className="flex h-[340px] items-center justify-center rounded-md border border-[#1E2430] bg-[#0B0D11] font-mono-num text-xs text-[#8B949E]">
+                  <div className="flex h-[340px] items-center justify-center rounded-md border border-[#1D2836] bg-[#080D14] font-mono-num text-xs text-[#A5B3C4]">
                     Loading price history...
                   </div>
                 ) : analysis ? (
@@ -447,54 +502,54 @@ export function PredictionsPage() {
 
               {/* Minimalist Price Range Ruler */}
               <section
-                className="overflow-hidden rounded-md border border-[#1E2430] bg-[#101319] p-4"
+                className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E] p-4"
                 aria-label="Price Range Ruler"
               >
                 <div className="mb-3 flex items-center justify-between text-xs">
-                  <span className="font-semibold uppercase tracking-wider text-[#8B949E]">
+                  <span className="font-semibold uppercase tracking-wider text-[#A5B3C4]">
                     Projected Price Interval
                   </span>
-                  <span className="font-mono-num text-[11px] text-[#8B949E]">
+                  <span className="font-mono-num text-[11px] text-[#A5B3C4]">
                     Base marker vs. target bounds
                   </span>
                 </div>
 
                 {/* Ruler Track */}
-                <div className="relative my-4 h-2 w-full rounded-sm bg-[#161B23] border border-[#1E2430]">
+                <div className="relative my-4 h-2 w-full rounded-sm bg-[#141D28] border border-[#1D2836]">
                   <div
-                    className="absolute inset-y-0 left-0 bg-[#1E2430]"
+                    className="absolute inset-y-0 left-0 bg-[#1D2836]"
                     style={{ width: `${rangeMetrics.medianPos}%` }}
                   />
                   {/* Base Price Tick */}
                   <div
-                    className="absolute top-1/2 h-4 w-0.5 -translate-y-1/2 bg-[#8B949E]"
+                    className="absolute top-1/2 h-4 w-0.5 -translate-y-1/2 bg-[#A5B3C4]"
                     style={{ left: `${rangeMetrics.basePos}%` }}
                     title={`Base: ${formatCurrency(prediction.basePrice)}`}
                   />
                   {/* Median Target Marker */}
                   <div
-                    className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-sm border border-[#E6EAF0] bg-[#EA4B17]"
+                    className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-sm border border-[#E8EFF7] bg-[#4CC3F7]"
                     style={{ left: `${rangeMetrics.medianPos}%` }}
                     title={`Median: ${formatCurrency(prediction.predictedMedian)}`}
                   />
                 </div>
 
-                <div className="grid grid-cols-3 divide-x divide-[#1E2430] border-t border-[#1E2430] pt-3 font-mono-num text-xs">
+                <div className="grid grid-cols-3 divide-x divide-[#1D2836] border-t border-[#1D2836] pt-3 font-mono-num text-xs">
                   <div className="pr-3">
-                    <div className="text-[10px] uppercase text-[#8B949E]">Low Bound</div>
-                    <div className="mt-0.5 text-sm font-semibold text-[#EF4444]">
+                    <div className="text-[10px] uppercase text-[#A5B3C4]">Low Bound</div>
+                    <div className="mt-0.5 text-sm font-semibold text-[#F87171]">
                       {formatCurrency(prediction.predictedLow)}
                     </div>
                   </div>
                   <div className="px-3 text-center">
-                    <div className="text-[10px] uppercase text-[#8B949E]">Median Target</div>
-                    <div className="mt-0.5 text-sm font-semibold text-[#E6EAF0]">
+                    <div className="text-[10px] uppercase text-[#A5B3C4]">Median Target</div>
+                    <div className="mt-0.5 text-sm font-semibold text-[#E8EFF7]">
                       {formatCurrency(prediction.predictedMedian)}
                     </div>
                   </div>
                   <div className="pl-3 text-right">
-                    <div className="text-[10px] uppercase text-[#8B949E]">High Bound</div>
-                    <div className="mt-0.5 text-sm font-semibold text-[#22C55E]">
+                    <div className="text-[10px] uppercase text-[#A5B3C4]">High Bound</div>
+                    <div className="mt-0.5 text-sm font-semibold text-[#34D399]">
                       {formatCurrency(prediction.predictedHigh)}
                     </div>
                   </div>
@@ -503,13 +558,13 @@ export function PredictionsPage() {
 
               {/* Feature Drivers Hairline Table */}
               <section
-                className="overflow-hidden rounded-md border border-[#1E2430] bg-[#101319]"
+                className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]"
                 aria-labelledby="feature-drivers-heading"
               >
-                <div className="border-b border-[#1E2430] px-4 py-2.5">
+                <div className="border-b border-[#1D2836] px-4 py-2.5">
                   <h2
                     id="feature-drivers-heading"
-                    className="text-xs font-semibold uppercase tracking-wider text-[#E6EAF0]"
+                    className="text-xs font-semibold uppercase tracking-wider text-[#E8EFF7]"
                   >
                     Feature Drivers
                   </h2>
@@ -518,35 +573,35 @@ export function PredictionsPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-[#1E2430] bg-[#0B0D11] text-left text-[11px] uppercase tracking-wider text-[#8B949E]">
+                      <tr className="border-b border-[#1D2836] bg-[#080D14] text-left text-[11px] uppercase tracking-wider text-[#A5B3C4]">
                         <th className="px-4 py-2 font-medium">Feature</th>
                         <th className="px-4 py-2 text-right font-medium">Reading</th>
                         <th className="px-4 py-2 text-right font-medium">Weight</th>
                         <th className="px-4 py-2 text-right font-medium">Bias</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E2430]">
+                    <tbody className="divide-y divide-[#1D2836]">
                       {prediction.featureDrivers.map((driver) => {
                         const pct = Math.min(100, Math.round(Math.abs(driver.impact) * 100));
                         return (
-                          <tr key={driver.feature} className="hover:bg-[#161B23]/50">
-                            <td className="px-4 py-2 font-medium text-[#E6EAF0]">
+                          <tr key={driver.feature} className="hover:bg-[#141D28]/50">
+                            <td className="px-4 py-2 font-medium text-[#E8EFF7]">
                               {driver.feature}
                             </td>
-                            <td className="px-4 py-2 text-right font-mono-num text-[#E6EAF0]">
+                            <td className="px-4 py-2 text-right font-mono-num text-[#E8EFF7]">
                               {driver.value}
                             </td>
-                            <td className="px-4 py-2 text-right font-mono-num text-[#8B949E]">
+                            <td className="px-4 py-2 text-right font-mono-num text-[#A5B3C4]">
                               <div className="inline-flex items-center gap-2">
-                                <div className="h-1.5 w-16 overflow-hidden rounded-sm bg-[#161B23]">
+                                <div className="h-1.5 w-16 overflow-hidden rounded-sm bg-[#141D28]">
                                   <div
                                     className={cn(
                                       'h-full',
                                       driver.direction === 'BULLISH'
-                                        ? 'bg-[#22C55E]'
+                                        ? 'bg-[#34D399]'
                                         : driver.direction === 'BEARISH'
-                                          ? 'bg-[#EF4444]'
-                                          : 'bg-[#8B949E]'
+                                          ? 'bg-[#F87171]'
+                                          : 'bg-[#A5B3C4]'
                                     )}
                                     style={{ width: `${pct}%` }}
                                   />
@@ -558,10 +613,10 @@ export function PredictionsPage() {
                               className={cn(
                                 'px-4 py-2 text-right font-mono-num font-medium',
                                 driver.direction === 'BULLISH'
-                                  ? 'text-[#22C55E]'
+                                  ? 'text-[#34D399]'
                                   : driver.direction === 'BEARISH'
-                                    ? 'text-[#EF4444]'
-                                    : 'text-[#8B949E]'
+                                    ? 'text-[#F87171]'
+                                    : 'text-[#A5B3C4]'
                               )}
                             >
                               {driver.direction}
@@ -575,9 +630,9 @@ export function PredictionsPage() {
               </section>
             </>
           ) : (
-            <div className="rounded-md border border-[#1E2430] bg-[#101319] p-8 text-center text-xs text-[#8B949E]">
+            <div className="rounded-md border border-[#1D2836] bg-[#0E151E] p-8 text-center text-xs text-[#A5B3C4]">
               Select a ticker, horizon, and model architecture, then click{' '}
-              <strong className="font-semibold text-[#E6EAF0]">Generate Prediction</strong> to
+              <strong className="font-semibold text-[#E8EFF7]">Generate Prediction</strong> to
               compute the forecast cone.
             </div>
           )}
@@ -585,11 +640,11 @@ export function PredictionsPage() {
           {/* Analytical Disclaimer */}
           <div
             role="note"
-            className="flex items-start gap-2.5 rounded-md border border-[#1E2430] bg-[#101319] px-3.5 py-2.5 text-xs text-[#8B949E]"
+            className="flex items-start gap-2.5 rounded-md border border-[#1D2836] bg-[#0E151E] px-3.5 py-2.5 text-xs text-[#A5B3C4]"
           >
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#EA4B17]" aria-hidden="true" />
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4CC3F7]" aria-hidden="true" />
             <p>
-              <strong className="font-medium text-[#E6EAF0]">
+              <strong className="font-medium text-[#E8EFF7]">
                 Analytical predictions only — not financial advice.
               </strong>{' '}
               Confidence intervals reflect statistical volatility bounds and historical indicator
