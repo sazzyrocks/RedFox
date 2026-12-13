@@ -87,15 +87,20 @@ describe('PredictionsPage', () => {
     );
 
     await user.click(screen.getByRole('button', { name: '20D' }));
-    await user.click(screen.getByRole('button', { name: /XGBoost/i }));
+    await user.click(
+      screen.getByRole('button', { name: /XGBoost.*Gradient Boosted Trees/i })
+    );
     await user.click(screen.getByRole('button', { name: /Generate Prediction/i }));
 
     await waitFor(() => {
-      expect(generateSpy).toHaveBeenCalledWith({
-        ticker: 'NVDA',
-        horizonDays: 20,
-        model: 'xgboost',
-      });
+      expect(generateSpy).toHaveBeenCalledWith(
+        {
+          ticker: 'NVDA',
+          horizonDays: 20,
+          model: 'xgboost',
+        },
+        expect.anything()
+      );
     });
 
     expect(screen.getByTestId('stub-mode-badge')).toHaveTextContent(
