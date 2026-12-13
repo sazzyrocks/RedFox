@@ -15,9 +15,17 @@ from app.providers.base import (
     build_quote_from_bars,
     generate_synthetic_ohlcv,
 )
+from app.providers.yahoo_provider import YahooMarketDataProvider
 from app.schemas import OhlcvBar, QuoteSnapshot, TickerSearchResult
 
 logger = logging.getLogger(__name__)
+
+
+def _is_valid_api_key(api_key: str | None) -> bool:
+    if not api_key:
+        return False
+    cleaned = api_key.strip()
+    return bool(cleaned) and not cleaned.startswith("your_")
 
 
 class AlphaVantageProvider(MarketDataProvider):
@@ -165,7 +173,7 @@ class FinnhubProvider(MarketDataProvider):
             if cached and cached.get("bars"):
                 return [OhlcvBar(**b) for b in cached["bars"]], str(cached["source"])
 
-        if not self.api_key:
+        if not _is_valid_api_key(self.api_key):
             logger.warning("FINNHUB_API_KEY not configured; using synthetic fallback")
             bars = generate_synthetic_ohlcv(symbol, period=period)
             return bars, "synthetic_fallback"
@@ -217,9 +225,26 @@ class FinnhubProvider(MarketDataProvider):
             bars = bars[-n_days:]
             source = "finnhub"
         except Exception as exc:
-            logger.warning("Finnhub failed for %s (%s); using fallback", symbol, exc)
-            bars = generate_synthetic_ohlcv(symbol, period=period)
-            source = "synthetic_fallback"
+            logger.warning(
+                "Finnhub candles failed for %s (%s); trying yfinance + live Finnhub quote",
+                symbol,
+                exc,
+            )
+            yf_provider = YahooMarketDataProvider(cache=self.cache, cache_ttl=self.cache_ttl)
+            bars, source = await yf_provider.get_ohlcv(symbol, period=period)
+            live_quote = await self._fetch_live_quote(symbol)
+            if live_quote is not None and bars:
+                last = bars[-1]
+                bars[-1] = OhlcvBar(
+                    time=last.time,
+                    timestamp=last.timestamp,
+                    open=last.open,
+                    high=max(last.high, live_quote.high, live_quote.price),
+                    low=min(last.low, live_quote.low, live_quote.price),
+                    close=live_quote.price,
+                    volume=last.volume,
+                )
+                source = "finnhub"
 
         if self.cache is not None:
             self.cache.set_json(
@@ -229,14 +254,62 @@ class FinnhubProvider(MarketDataProvider):
             )
         return bars, source
 
+    async def _fetch_live_quote(self, symbol: str) -> QuoteSnapshot | None:
+        if not _is_valid_api_key(self.api_key):
+            return None
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.get(
+                    f"{self.BASE_URL}/quote",
+                    params={"symbol": symbol, "token": self.api_key},
+                )
+                resp.raise_for_status()
+                payload = resp.json()
+            price = float(payload.get("c") or 0)
+            if price <= 0:
+                return None
+            prev_close = float(payload.get("pc") or price)
+            change = (
+                float(payload.get("d"))
+                if payload.get("d") is not None
+                else round(price - prev_close, 2)
+            )
+            change_pct = (
+                float(payload.get("dp"))
+                if payload.get("dp") is not None
+                else (round((change / prev_close) * 100, 2) if prev_close > 0 else 0.0)
+            )
+            meta = TICKER_UNIVERSE.get(symbol, {})
+            return QuoteSnapshot(
+                ticker=symbol,
+                name=meta.get("name", f"{symbol} Equity"),
+                sector=meta.get("sector", "Equities"),
+                price=round(price, 2),
+                previousClose=round(prev_close, 2),
+                change=round(change, 2),
+                changePercent=round(change_pct, 2),
+                open=round(float(payload.get("o") or price), 2),
+                high=round(float(payload.get("h") or price), 2),
+                low=round(float(payload.get("l") or price), 2),
+                volume=0.0,
+                source="finnhub",
+                updatedAt=datetime.now(UTC).isoformat(),
+            )
+        except Exception as exc:
+            logger.warning("Finnhub /quote failed for %s (%s)", symbol, exc)
+            return None
+
     async def get_quote(self, ticker: str) -> QuoteSnapshot:
         symbol = ticker.strip().upper()
+        live_quote = await self._fetch_live_quote(symbol)
+        if live_quote is not None:
+            return live_quote
         bars, source = await self.get_ohlcv(symbol, period="1mo")
         return build_quote_from_bars(symbol, bars, source=source)
 
     async def search(self, query: str, limit: int = 10) -> list[TickerSearchResult]:
         q = query.strip().upper()
-        if self.api_key and q:
+        if _is_valid_api_key(self.api_key) and q:
             try:
                 async with httpx.AsyncClient(timeout=5.0) as client:
                     resp = await client.get(
