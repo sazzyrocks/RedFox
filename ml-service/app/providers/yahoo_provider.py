@@ -70,7 +70,7 @@ class YahooMarketDataProvider(MarketDataProvider):
         try:
             bars = await asyncio.wait_for(
                 asyncio.to_thread(self._download_yfinance, symbol, period),
-                timeout=6.0,
+                timeout=20.0,
             )
             source = "yfinance"
         except Exception as exc:
