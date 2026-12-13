@@ -6,31 +6,24 @@ import {
   LineStyle,
   createChart,
   type IChartApi,
-  type IRange,
   type Time,
 } from 'lightweight-charts';
 import type { AnalysisIndicatorPoint } from '../types/api';
+import { applyVisibleRange, publishVisibleRange, subscribeVisibleRange } from '../lib/chartSync';
 
 interface IndicatorChartsProps {
   indicators: AnalysisIndicatorPoint[];
-  visibleLogicalRange: IRange<number> | null;
-  onVisibleLogicalRangeChange?: (range: IRange<number> | null) => void;
 }
 
 function toTime(raw: string): Time {
   return raw.slice(0, 10) as Time;
 }
 
-export function IndicatorCharts({
-  indicators,
-  visibleLogicalRange,
-  onVisibleLogicalRangeChange,
-}: IndicatorChartsProps) {
+export function IndicatorCharts({ indicators }: IndicatorChartsProps) {
   const rsiRef = useRef<HTMLDivElement | null>(null);
   const macdRef = useRef<HTMLDivElement | null>(null);
   const rsiChartRef = useRef<IChartApi | null>(null);
   const macdChartRef = useRef<IChartApi | null>(null);
-  const syncingRef = useRef(false);
 
   const sorted = useMemo(() => {
     const seen = new Set<string>();
@@ -54,17 +47,17 @@ export function IndicatorCharts({
         width: container.clientWidth || 600,
         height: 150,
         layout: {
-          background: { type: ColorType.Solid, color: '#101319' },
-          textColor: '#8B949E',
-          fontFamily: 'DM Mono, JetBrains Mono, monospace',
+          background: { type: ColorType.Solid, color: '#0E151E' },
+          textColor: '#A5B3C4',
+          fontFamily: 'JetBrains Mono, ui-monospace, monospace',
           fontSize: 10,
         },
         grid: {
-          vertLines: { color: 'rgba(30, 36, 48, 0.55)' },
-          horzLines: { color: 'rgba(30, 36, 48, 0.55)' },
+          vertLines: { color: 'rgba(29, 40, 54, 0.55)' },
+          horzLines: { color: 'rgba(29, 40, 54, 0.55)' },
         },
-        rightPriceScale: { borderColor: '#1E2430' },
-        timeScale: { borderColor: '#1E2430', visible: false },
+        rightPriceScale: { borderColor: '#1D2836' },
+        timeScale: { borderColor: '#1D2836', visible: false },
       });
       rsiChartRef.current = chart;
 
@@ -73,7 +66,7 @@ export function IndicatorCharts({
         .map((p) => ({ time: toTime(p.time), value: p.rsi14 }));
 
       const rsiSeries = chart.addSeries(LineSeries, {
-        color: '#38BDF8',
+        color: '#60A5FA',
         lineWidth: 2,
         title: 'RSI(14)',
       });
@@ -81,7 +74,7 @@ export function IndicatorCharts({
 
       if (validRsi.length >= 2) {
         const overbought = chart.addSeries(LineSeries, {
-          color: 'rgba(239, 68, 68, 0.45)',
+          color: 'rgba(248, 113, 113, 0.45)',
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
           priceLineVisible: false,
@@ -93,7 +86,7 @@ export function IndicatorCharts({
         ]);
 
         const oversold = chart.addSeries(LineSeries, {
-          color: 'rgba(34, 197, 94, 0.45)',
+          color: 'rgba(52, 211, 153, 0.45)',
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
           priceLineVisible: false,
@@ -106,23 +99,27 @@ export function IndicatorCharts({
       }
 
       chart.timeScale().fitContent();
-      if (onVisibleLogicalRangeChange) {
-        chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-          if (syncingRef.current) return;
-          onVisibleLogicalRangeChange(range);
-        });
-      }
+      chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        if (range) publishVisibleRange(range);
+      });
+      const unsubscribeRange = subscribeVisibleRange((range) => {
+        applyVisibleRange(chart as IChartApi, range);
+      });
 
+      let lastWidth = Math.floor(container.clientWidth);
       const ro = new ResizeObserver((entries) => {
         for (const entry of entries) {
-          if (entry.contentRect.width > 0) {
-            chart?.applyOptions({ width: Math.floor(entry.contentRect.width) });
+          const width = Math.floor(entry.contentRect.width);
+          if (width > 0 && width !== lastWidth) {
+            lastWidth = width;
+            chart?.applyOptions({ width });
           }
         }
       });
       ro.observe(container);
 
       return () => {
+        unsubscribeRange();
         ro.disconnect();
         try {
           chart?.remove();
@@ -141,7 +138,7 @@ export function IndicatorCharts({
         rsiChartRef.current = null;
       };
     }
-  }, [sorted, onVisibleLogicalRangeChange]);
+  }, [sorted]);
 
   useEffect(() => {
     const container = macdRef.current;
@@ -153,17 +150,17 @@ export function IndicatorCharts({
         width: container.clientWidth || 600,
         height: 150,
         layout: {
-          background: { type: ColorType.Solid, color: '#101319' },
-          textColor: '#8B949E',
-          fontFamily: 'DM Mono, JetBrains Mono, monospace',
+          background: { type: ColorType.Solid, color: '#0E151E' },
+          textColor: '#A5B3C4',
+          fontFamily: 'JetBrains Mono, ui-monospace, monospace',
           fontSize: 10,
         },
         grid: {
-          vertLines: { color: 'rgba(30, 36, 48, 0.55)' },
-          horzLines: { color: 'rgba(30, 36, 48, 0.55)' },
+          vertLines: { color: 'rgba(29, 40, 54, 0.55)' },
+          horzLines: { color: 'rgba(29, 40, 54, 0.55)' },
         },
-        rightPriceScale: { borderColor: '#1E2430' },
-        timeScale: { borderColor: '#1E2430' },
+        rightPriceScale: { borderColor: '#1D2836' },
+        timeScale: { borderColor: '#1D2836' },
       });
       macdChartRef.current = chart;
 
@@ -176,12 +173,12 @@ export function IndicatorCharts({
           .map((p) => ({
             time: toTime(p.time),
             value: p.macdHistogram,
-            color: p.macdHistogram >= 0 ? 'rgba(34, 197, 94, 0.55)' : 'rgba(239, 68, 68, 0.55)',
+            color: p.macdHistogram >= 0 ? 'rgba(52, 211, 153, 0.55)' : 'rgba(248, 113, 113, 0.55)',
           }))
       );
 
       const macdLine = chart.addSeries(LineSeries, {
-        color: '#EA4B17',
+        color: '#4CC3F7',
         lineWidth: 2,
         title: 'MACD',
       });
@@ -192,7 +189,7 @@ export function IndicatorCharts({
       );
 
       const signalLine = chart.addSeries(LineSeries, {
-        color: '#38BDF8',
+        color: '#60A5FA',
         lineWidth: 1,
         title: 'Signal',
       });
@@ -203,23 +200,27 @@ export function IndicatorCharts({
       );
 
       chart.timeScale().fitContent();
-      if (onVisibleLogicalRangeChange) {
-        chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-          if (syncingRef.current) return;
-          onVisibleLogicalRangeChange(range);
-        });
-      }
+      chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        if (range) publishVisibleRange(range);
+      });
+      const unsubscribeRange = subscribeVisibleRange((range) => {
+        applyVisibleRange(chart as IChartApi, range);
+      });
 
+      let lastWidth = Math.floor(container.clientWidth);
       const ro = new ResizeObserver((entries) => {
         for (const entry of entries) {
-          if (entry.contentRect.width > 0) {
-            chart?.applyOptions({ width: Math.floor(entry.contentRect.width) });
+          const width = Math.floor(entry.contentRect.width);
+          if (width > 0 && width !== lastWidth) {
+            lastWidth = width;
+            chart?.applyOptions({ width });
           }
         }
       });
       ro.observe(container);
 
       return () => {
+        unsubscribeRange();
         ro.disconnect();
         try {
           chart?.remove();
@@ -238,44 +239,33 @@ export function IndicatorCharts({
         macdChartRef.current = null;
       };
     }
-  }, [sorted, onVisibleLogicalRangeChange]);
-
-  useEffect(() => {
-    if (!visibleLogicalRange) return;
-    syncingRef.current = true;
-    try {
-      rsiChartRef.current?.timeScale().setVisibleLogicalRange(visibleLogicalRange);
-      macdChartRef.current?.timeScale().setVisibleLogicalRange(visibleLogicalRange);
-    } finally {
-      syncingRef.current = false;
-    }
-  }, [visibleLogicalRange]);
+  }, [sorted]);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <div className="overflow-hidden rounded-md border border-[#1E2430] bg-[#101319]">
-        <div className="flex items-center justify-between border-b border-[#1E2430] px-3 py-2 text-xs">
-          <span className="font-medium text-[#E6EAF0]">RSI (14)</span>
-          <span className="font-mono-num text-[11px] text-[#8B949E]">OB 70 · OS 30</span>
+      <div className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]">
+        <div className="flex items-center justify-between border-b border-[#1D2836] px-3 py-2 text-xs">
+          <span className="font-medium text-[#E8EFF7]">RSI (14)</span>
+          <span className="font-mono-num text-[11px] text-[#A5B3C4]">OB 70 · OS 30</span>
         </div>
         <div
           ref={rsiRef}
-          className="w-full overflow-hidden bg-[#101319]"
+          className="w-full overflow-hidden bg-[#0E151E]"
           style={{ minHeight: '150px' }}
           aria-label="RSI 14 synchronized oscillator chart"
         />
       </div>
 
-      <div className="overflow-hidden rounded-md border border-[#1E2430] bg-[#101319]">
-        <div className="flex items-center justify-between border-b border-[#1E2430] px-3 py-2 text-xs">
-          <span className="font-medium text-[#E6EAF0]">MACD (12, 26, 9)</span>
-          <span className="font-mono-num text-[11px] text-[#8B949E]">
-            <span className="text-[#EA4B17]">MACD</span> · <span className="text-sky-400">Signal</span> · Hist
+      <div className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]">
+        <div className="flex items-center justify-between border-b border-[#1D2836] px-3 py-2 text-xs">
+          <span className="font-medium text-[#E8EFF7]">MACD (12, 26, 9)</span>
+          <span className="font-mono-num text-[11px] text-[#A5B3C4]">
+            <span className="text-[#4CC3F7]">MACD</span> · <span className="text-sky-400">Signal</span> · Hist
           </span>
         </div>
         <div
           ref={macdRef}
-          className="w-full overflow-hidden bg-[#101319]"
+          className="w-full overflow-hidden bg-[#0E151E]"
           style={{ minHeight: '150px' }}
           aria-label="MACD 12 26 9 synchronized chart"
         />
