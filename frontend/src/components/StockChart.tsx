@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   CandlestickSeries,
   ColorType,
@@ -8,10 +9,10 @@ import {
   LineStyle,
   createChart,
   type IChartApi,
-  type IRange,
   type Time,
 } from 'lightweight-charts';
 import type { AnalysisIndicatorPoint, OHLCVBar } from '../types/api';
+import { applyVisibleRange, publishVisibleRange, subscribeVisibleRange } from '../lib/chartSync';
 import { cn } from '../lib/cn';
 
 export interface OverlayConfig {
@@ -40,8 +41,6 @@ interface StockChartProps {
   height?: number;
   showOverlayControls?: boolean;
   initialOverlays?: Partial<OverlayConfig>;
-  onVisibleLogicalRangeChange?: (range: IRange<number> | null) => void;
-  externalLogicalRange?: IRange<number> | null;
 }
 
 function toChartTime(raw: string): Time {
@@ -54,12 +53,12 @@ const OVERLAY_BUTTONS: Array<{
   title: string;
   color: string;
 }> = [
-  { key: 'sma20', label: 'SMA 20', title: 'Simple Moving Average (20)', color: '#F59E0B' },
-  { key: 'sma50', label: 'SMA 50', title: 'Simple Moving Average (50)', color: '#38BDF8' },
-  { key: 'sma200', label: 'SMA 200', title: 'Simple Moving Average (200)', color: '#A855F7' },
+  { key: 'sma20', label: 'SMA 20', title: 'Simple Moving Average (20)', color: '#FBBF24' },
+  { key: 'sma50', label: 'SMA 50', title: 'Simple Moving Average (50)', color: '#60A5FA' },
+  { key: 'sma200', label: 'SMA 200', title: 'Simple Moving Average (200)', color: '#C084FC' },
   { key: 'ema12', label: 'EMA 12', title: 'Exponential Moving Average (12)', color: '#2DD4BF' },
-  { key: 'ema26', label: 'EMA 26', title: 'Exponential Moving Average (26)', color: '#FB923C' },
-  { key: 'bollinger', label: 'BB', title: 'Bollinger Bands (20, 2)', color: '#8B949E' },
+  { key: 'ema26', label: 'EMA 26', title: 'Exponential Moving Average (26)', color: '#FB7185' },
+  { key: 'bollinger', label: 'BB', title: 'Bollinger Bands (20, 2)', color: '#A5B3C4' },
 ];
 
 export function StockChart({
@@ -70,12 +69,9 @@ export function StockChart({
   height = 380,
   showOverlayControls = true,
   initialOverlays,
-  onVisibleLogicalRangeChange,
-  externalLogicalRange,
 }: StockChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const isSyncingRef = useRef(false);
 
   const [overlays, setOverlays] = useState<OverlayConfig>({
     sma20: initialOverlays?.sma20 ?? true,
@@ -124,39 +120,50 @@ export function StockChart({
         width: container.clientWidth || 720,
         height,
         layout: {
-          background: { type: ColorType.Solid, color: '#101319' },
-          textColor: '#8B949E',
-          fontFamily: 'DM Mono, JetBrains Mono, monospace',
+          background: { type: ColorType.Solid, color: '#0E151E' },
+          textColor: '#A5B3C4',
+          fontFamily: 'JetBrains Mono, ui-monospace, monospace',
           fontSize: 11,
         },
         grid: {
-          vertLines: { color: 'rgba(30, 36, 48, 0.55)' },
-          horzLines: { color: 'rgba(30, 36, 48, 0.55)' },
+          vertLines: { color: 'rgba(29, 40, 54, 0.55)' },
+          horzLines: { color: 'rgba(29, 40, 54, 0.55)' },
         },
         crosshair: {
           mode: CrosshairMode.Normal,
-          vertLine: { color: '#EA4B17', width: 1, style: LineStyle.Dashed },
-          horzLine: { color: '#EA4B17', width: 1, style: LineStyle.Dashed },
+          vertLine: { color: '#4CC3F7', width: 1, style: LineStyle.Dashed },
+          horzLine: { color: '#4CC3F7', width: 1, style: LineStyle.Dashed },
         },
         rightPriceScale: {
-          borderColor: '#1E2430',
+          borderColor: '#1D2836',
         },
         timeScale: {
-          borderColor: '#1E2430',
+          borderColor: '#1D2836',
           timeVisible: false,
           rightOffset: forecast ? 8 : 3,
+        },
+        handleScroll: {
+          mouseWheel: true,
+          pressedMouseMove: true,
+          horzTouchDrag: true,
+          vertTouchDrag: false,
+        },
+        handleScale: {
+          mouseWheel: true,
+          pinch: true,
+          axisPressedMouseMove: true,
         },
       });
 
       chartRef.current = chart;
 
       const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: '#22C55E',
-        downColor: '#EF4444',
-        borderUpColor: '#22C55E',
-        borderDownColor: '#EF4444',
-        wickUpColor: '#22C55E',
-        wickDownColor: '#EF4444',
+        upColor: '#34D399',
+        downColor: '#F87171',
+        borderUpColor: '#34D399',
+        borderDownColor: '#F87171',
+        wickUpColor: '#34D399',
+        wickDownColor: '#F87171',
       });
 
       candleSeries.setData(
@@ -180,7 +187,7 @@ export function StockChart({
         sortedBars.map((b) => ({
           time: toChartTime(b.time),
           value: b.volume,
-          color: b.close >= b.open ? 'rgba(34, 197, 94, 0.22)' : 'rgba(239, 68, 68, 0.22)',
+          color: b.close >= b.open ? 'rgba(52, 211, 153, 0.22)' : 'rgba(248, 113, 113, 0.22)',
         }))
       );
 
@@ -192,7 +199,7 @@ export function StockChart({
       if (sortedIndicators.length > 0) {
         if (overlays.sma20) {
           const s = chart.addSeries(LineSeries, {
-            color: '#F59E0B',
+            color: '#FBBF24',
             lineWidth: 1,
             title: 'SMA 20',
             priceLineVisible: false,
@@ -201,7 +208,7 @@ export function StockChart({
         }
         if (overlays.sma50) {
           const s = chart.addSeries(LineSeries, {
-            color: '#38BDF8',
+            color: '#60A5FA',
             lineWidth: 1,
             title: 'SMA 50',
             priceLineVisible: false,
@@ -210,7 +217,7 @@ export function StockChart({
         }
         if (overlays.sma200) {
           const s = chart.addSeries(LineSeries, {
-            color: '#A855F7',
+            color: '#C084FC',
             lineWidth: 1,
             title: 'SMA 200',
             priceLineVisible: false,
@@ -229,7 +236,7 @@ export function StockChart({
         }
         if (overlays.ema26) {
           const s = chart.addSeries(LineSeries, {
-            color: '#FB923C',
+            color: '#FB7185',
             lineWidth: 1,
             lineStyle: LineStyle.Dotted,
             title: 'EMA 26',
@@ -263,19 +270,19 @@ export function StockChart({
         const targetT = toChartTime(forecast.targetTime);
         if (String(targetT) > String(baseT)) {
           const highLine = chart.addSeries(LineSeries, {
-            color: '#22C55E',
+            color: '#34D399',
             lineWidth: 2,
             lineStyle: LineStyle.Dashed,
             title: 'Forecast High',
           });
           const medianLine = chart.addSeries(LineSeries, {
-            color: '#EA4B17',
+            color: '#4CC3F7',
             lineWidth: 2,
             lineStyle: LineStyle.Solid,
             title: 'Forecast Median',
           });
           const lowLine = chart.addSeries(LineSeries, {
-            color: '#EF4444',
+            color: '#F87171',
             lineWidth: 2,
             lineStyle: LineStyle.Dashed,
             title: 'Forecast Low',
@@ -298,23 +305,28 @@ export function StockChart({
 
       chart.timeScale().fitContent();
 
-      if (onVisibleLogicalRangeChange) {
-        chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-          if (isSyncingRef.current) return;
-          onVisibleLogicalRangeChange(range);
-        });
-      }
+      // Pan/zoom sync runs outside React so a drag never re-renders the page.
+      chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        if (range) publishVisibleRange(range);
+      });
+      const unsubscribeRange = subscribeVisibleRange((range) => {
+        if (chart) applyVisibleRange(chart, range);
+      });
 
+      let lastWidth = Math.floor(container.clientWidth);
       const observer = new ResizeObserver((entries) => {
         for (const entry of entries) {
-          if (entry.contentRect.width > 0) {
-            chart?.applyOptions({ width: Math.floor(entry.contentRect.width) });
+          const width = Math.floor(entry.contentRect.width);
+          if (width > 0 && width !== lastWidth) {
+            lastWidth = width;
+            chart?.applyOptions({ width });
           }
         }
       });
       observer.observe(container);
 
       return () => {
+        unsubscribeRange();
         observer.disconnect();
         try {
           chart?.remove();
@@ -334,85 +346,138 @@ export function StockChart({
         chartRef.current = null;
       };
     }
-  }, [sortedBars, sortedIndicators, overlays, forecast, height, onVisibleLogicalRangeChange]);
-
-  useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart || !externalLogicalRange) return;
-    isSyncingRef.current = true;
-    try {
-      chart.timeScale().setVisibleLogicalRange(externalLogicalRange);
-    } finally {
-      isSyncingRef.current = false;
-    }
-  }, [externalLogicalRange]);
+  }, [sortedBars, sortedIndicators, overlays, forecast, height]);
 
   const toggleOverlay = (key: keyof OverlayConfig) => {
     setOverlays((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const zoomBy = (factor: number) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const timeScale = chart.timeScale();
+    const range = timeScale.getVisibleLogicalRange();
+    if (!range) {
+      timeScale.fitContent();
+      return;
+    }
+    const span = range.to - range.from;
+    const nextSpan = Math.min(
+      Math.max(span * factor, 5),
+      Math.max(sortedBars.length + 12, 5)
+    );
+    const center = (range.from + range.to) / 2;
+    timeScale.setVisibleLogicalRange({
+      from: center - nextSpan / 2,
+      to: center + nextSpan / 2,
+    });
+  };
+
+  const resetZoom = () => {
+    chartRef.current?.timeScale().fitContent();
   };
 
   return (
     <div className="space-y-2.5" data-testid="stock-chart-wrapper">
       {showOverlayControls && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs text-[#8B949E]">
-            <span className="font-mono-num font-semibold text-[#E6EAF0]">{ticker}</span>
+          <div className="flex items-center gap-2 text-xs text-[#A5B3C4]">
+            <span className="font-mono-num font-semibold text-[#E8EFF7]">{ticker}</span>
             <span>OHLCV</span>
             {forecast && (
-              <span className="inline-flex items-center rounded-md border border-[#EA4B17]/40 bg-[#EA4B17]/10 px-2 py-0.5 font-mono-num text-[11px] font-medium text-[#EA4B17]">
+              <span className="inline-flex items-center rounded-md border border-[#4CC3F7]/40 bg-[#4CC3F7]/10 px-2 py-0.5 font-mono-num text-[11px] font-medium text-[#4CC3F7]">
                 Forecast Cone
               </span>
             )}
           </div>
 
-          <div
-            className="inline-flex flex-wrap items-center divide-x divide-[#1E2430] overflow-hidden rounded-md border border-[#1E2430] bg-[#0B0D11]"
-            role="group"
-            aria-label="Technical overlay toggles"
-          >
-            {OVERLAY_BUTTONS.map((btn) => {
-              const active = overlays[btn.key];
-              return (
-                <button
-                  key={btn.key}
-                  type="button"
-                  title={btn.title}
-                  aria-pressed={active}
-                  onClick={() => toggleOverlay(btn.key)}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-1 font-mono-num text-[11px] font-medium transition-colors',
-                    active
-                      ? 'bg-[#161B23] text-[#E6EAF0]'
-                      : 'bg-transparent text-[#8B949E] hover:bg-[#101319] hover:text-[#E6EAF0]'
-                  )}
-                >
-                  <span
-                    className="h-1.5 w-1.5 shrink-0"
-                    style={{ backgroundColor: btn.color, opacity: active ? 1 : 0.35 }}
-                    aria-hidden="true"
-                  />
-                  <span>{btn.label}</span>
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="inline-flex items-center divide-x divide-[#1D2836] overflow-hidden rounded-md border border-[#1D2836] bg-[#080D14]"
+              role="group"
+              aria-label="Chart zoom"
+            >
+              <button
+                type="button"
+                onClick={() => zoomBy(1.4)}
+                disabled={Boolean(chartError)}
+                title="Zoom out"
+                aria-label="Zoom out"
+                className="inline-flex h-7 w-7 items-center justify-center text-[#A5B3C4] transition-colors hover:bg-[#141D28] hover:text-[#E8EFF7] disabled:opacity-40"
+              >
+                <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => zoomBy(0.7)}
+                disabled={Boolean(chartError)}
+                title="Zoom in"
+                aria-label="Zoom in"
+                className="inline-flex h-7 w-7 items-center justify-center text-[#A5B3C4] transition-colors hover:bg-[#141D28] hover:text-[#E8EFF7] disabled:opacity-40"
+              >
+                <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={resetZoom}
+                disabled={Boolean(chartError)}
+                title="Reset zoom to fit data"
+                aria-label="Reset zoom to fit data"
+                className="inline-flex h-7 w-7 items-center justify-center text-[#A5B3C4] transition-colors hover:bg-[#141D28] hover:text-[#E8EFF7] disabled:opacity-40"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div
+              className="inline-flex items-center divide-x divide-[#1D2836] overflow-hidden rounded-md border border-[#1D2836] bg-[#080D14]"
+              role="group"
+              aria-label="Technical overlay toggles"
+            >
+              {OVERLAY_BUTTONS.map((btn) => {
+                const active = overlays[btn.key];
+                return (
+                  <button
+                    key={btn.key}
+                    type="button"
+                    title={btn.title}
+                    aria-pressed={active}
+                    onClick={() => toggleOverlay(btn.key)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 px-2.5 py-1 font-mono-num text-[11px] font-medium transition-colors',
+                      active
+                        ? 'bg-[#141D28] text-[#E8EFF7]'
+                        : 'bg-transparent text-[#A5B3C4] hover:bg-[#0E151E] hover:text-[#E8EFF7]'
+                    )}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 shrink-0"
+                      style={{ backgroundColor: btn.color, opacity: active ? 1 : 0.35 }}
+                      aria-hidden="true"
+                    />
+                    <span>{btn.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
 
       {chartError ? (
         <div
-          className="flex flex-col items-center justify-center rounded-md border border-[#1E2430] bg-[#101319] p-6 text-center"
+          className="flex flex-col items-center justify-center rounded-md border border-[#1D2836] bg-[#0E151E] p-6 text-center"
           style={{ minHeight: `${height}px` }}
         >
-          <p className="font-mono-num text-sm font-medium text-[#E6EAF0]">
+          <p className="font-mono-num text-sm font-medium text-[#E8EFF7]">
             {ticker} Price Series ({sortedBars.length} bars)
           </p>
-          <p className="mt-1 text-xs text-[#8B949E]">{chartError}</p>
+          <p className="mt-1 text-xs text-[#A5B3C4]">{chartError}</p>
         </div>
       ) : (
         <div
           ref={containerRef}
-          className="w-full overflow-hidden rounded-md border border-[#1E2430] bg-[#101319]"
+          className="w-full overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]"
           style={{ minHeight: `${height}px` }}
           aria-label={`${ticker} candlestick price chart`}
         />
