@@ -51,7 +51,9 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-secret}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
-      MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-yfinance}
+      MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-finnhub}
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
+      ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY:-}
       ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:8000}
     depends_on:
       postgres:
@@ -90,7 +92,7 @@ services:
       - "8000:8000"
     environment:
       REDIS_URL: redis://redis:6379
-      MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-yfinance}
+      MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-finnhub}
       ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY:-}
       FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
       ARTIFACT_DIR: /app/artifacts
