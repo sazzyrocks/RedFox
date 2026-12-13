@@ -89,3 +89,10 @@ def test_provider_factory_selection() -> None:
     assert isinstance(p_yf, YahooMarketDataProvider)
     assert isinstance(p_av, AlphaVantageProvider)
     assert isinstance(p_fh, FinnhubProvider)
+
+
+def test_finnhub_placeholder_key_falls_back(memory_cache: CacheClient) -> None:
+    fh = FinnhubProvider(api_key="your_finnhub_api_key_here", cache=memory_cache)
+    bars, source = asyncio.run(fh.get_ohlcv("AAPL", period="1mo"))
+    assert source == "synthetic_fallback"
+    assert len(bars) == 30
