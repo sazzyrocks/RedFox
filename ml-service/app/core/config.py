@@ -15,14 +15,14 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379"
     CACHE_TTL_SECONDS: int = 300
 
-    MARKET_DATA_PROVIDER: str = "yfinance"
+    MARKET_DATA_PROVIDER: str = "finnhub"
     ALPHA_VANTAGE_API_KEY: str | None = None
     FINNHUB_API_KEY: str | None = None
 
     ARTIFACT_DIR: str = "./artifacts"
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=("../.env", ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
