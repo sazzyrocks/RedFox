@@ -147,14 +147,18 @@ export const api = {
   },
 
   predictions: {
-    generate(payload: {
-      ticker: string;
-      horizonDays: number;
-      model: ModelName;
-    }): Promise<{ prediction: Prediction }> {
+    generate(
+      payload: {
+        ticker: string;
+        horizonDays: number;
+        model: ModelName;
+      },
+      signal?: AbortSignal
+    ): Promise<{ prediction: Prediction }> {
       return request<{ prediction: Prediction }>('/api/predictions/generate', {
         method: 'POST',
         body: JSON.stringify(payload),
+        signal,
       });
     },
     list(params?: {
