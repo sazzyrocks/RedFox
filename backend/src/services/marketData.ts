@@ -21,6 +21,8 @@ export interface TickerMetadata {
   annualVol: number;
 }
 
+export type MarketDataSource = 'finnhub' | 'yfinance' | 'synthetic_fallback';
+
 export interface QuoteSnapshot {
   ticker: string;
   name: string;
@@ -33,7 +35,7 @@ export interface QuoteSnapshot {
   high: number;
   low: number;
   volume: number;
-  source: 'yfinance' | 'synthetic_fallback';
+  source: MarketDataSource;
   updatedAt: string;
 }
 
@@ -72,7 +74,7 @@ export interface MarketAnalysisResult {
   name: string;
   sector: string;
   period: string;
-  source: 'yfinance' | 'synthetic_fallback';
+  source: MarketDataSource;
   quote: QuoteSnapshot;
   candles: OhlcvBar[];
   indicators: IndicatorPoint[];
@@ -758,21 +760,175 @@ export function parseYahooChartResponse(payload: YahooChartResponse): {
   };
 }
 
+const FINNHUB_BASE_URL = 'https://finnhub.io/api/v1';
+
+export function hasValidFinnhubKey(apiKey: string = config.finnhubApiKey): boolean {
+  const key = apiKey.trim();
+  return Boolean(key && key !== 'your_finnhub_api_key_here');
+}
+
+interface FinnhubQuotePayload {
+  c?: number;
+  d?: number | null;
+  dp?: number | null;
+  h?: number;
+  l?: number;
+  o?: number;
+  pc?: number;
+  t?: number;
+}
+
+interface FinnhubCandlePayload {
+  s?: string;
+  t?: number[];
+  o?: number[];
+  h?: number[];
+  l?: number[];
+  c?: number[];
+  v?: number[];
+}
+
+export async function fetchFinnhubQuote(
+  ticker: string,
+  fetchImpl: typeof fetch = fetch,
+  apiKey: string = config.finnhubApiKey
+): Promise<QuoteSnapshot | null> {
+  if (!hasValidFinnhubKey(apiKey)) return null;
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4500);
+    const url = `${FINNHUB_BASE_URL}/quote?symbol=${encodeURIComponent(
+      ticker
+    )}&token=${encodeURIComponent(apiKey)}`;
+    const res = await fetchImpl(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) return null;
+    const payload = (await res.json()) as FinnhubQuotePayload;
+    if (typeof payload.c !== 'number' || !Number.isFinite(payload.c) || payload.c <= 0) {
+      return null;
+    }
+
+    const meta = getTickerMetadata(ticker);
+    const prevClose =
+      typeof payload.pc === 'number' && payload.pc > 0 ? round2(payload.pc) : round2(payload.c);
+    const price = round2(payload.c);
+    const change =
+      typeof payload.d === 'number' && Number.isFinite(payload.d)
+        ? round2(payload.d)
+        : round2(price - prevClose);
+    const changePercent =
+      typeof payload.dp === 'number' && Number.isFinite(payload.dp)
+        ? round4(payload.dp)
+        : prevClose > 0
+          ? round4((change / prevClose) * 100)
+          : 0;
+
+    return {
+      ticker,
+      name: meta.name,
+      sector: meta.sector,
+      price,
+      previousClose: prevClose,
+      change,
+      changePercent,
+      open: typeof payload.o === 'number' && payload.o > 0 ? round2(payload.o) : price,
+      high: typeof payload.h === 'number' && payload.h > 0 ? round2(payload.h) : price,
+      low: typeof payload.l === 'number' && payload.l > 0 ? round2(payload.l) : price,
+      volume: 0,
+      source: 'finnhub',
+      updatedAt:
+        typeof payload.t === 'number' && payload.t > 0
+          ? new Date(payload.t * 1000).toISOString()
+          : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchFinnhubCandles(
+  ticker: string,
+  range: string,
+  fetchImpl: typeof fetch = fetch,
+  apiKey: string = config.finnhubApiKey
+): Promise<OhlcvBar[] | null> {
+  if (!hasValidFinnhubKey(apiKey)) return null;
+
+  const tradingDays = periodToTradingDays(range);
+  const toTs = Math.floor(Date.now() / 1000);
+  const fromTs = toTs - Math.ceil(tradingDays * 1.55) * 86400;
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const url = `${FINNHUB_BASE_URL}/stock/candle?symbol=${encodeURIComponent(
+      ticker
+    )}&resolution=D&from=${fromTs}&to=${toTs}&token=${encodeURIComponent(apiKey)}`;
+    const res = await fetchImpl(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) return null;
+    const payload = (await res.json()) as FinnhubCandlePayload;
+    if (
+      payload.s !== 'ok' ||
+      !Array.isArray(payload.t) ||
+      !Array.isArray(payload.c) ||
+      !Array.isArray(payload.o) ||
+      !Array.isArray(payload.h) ||
+      !Array.isArray(payload.l)
+    ) {
+      return null;
+    }
+
+    const bars: OhlcvBar[] = [];
+    for (let i = 0; i < payload.t.length; i++) {
+      const ts = payload.t[i];
+      const close = payload.c[i];
+      const open = payload.o[i];
+      const high = payload.h[i];
+      const low = payload.l[i];
+      const vol = payload.v?.[i] ?? 0;
+      if (!Number.isFinite(close) || !Number.isFinite(open)) continue;
+      bars.push({
+        time: new Date(ts * 1000).toISOString().slice(0, 10),
+        timestamp: ts,
+        open: round2(open),
+        high: round2(high),
+        low: round2(low),
+        close: round2(close),
+        volume: Math.round(vol),
+      });
+    }
+
+    return bars.length >= 5 ? bars.slice(-tradingDays) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchOhlcv(
   rawTicker: string,
   range: string = '1y',
   fetchImpl: typeof fetch = fetch
 ): Promise<{
   bars: OhlcvBar[];
-  source: 'yfinance' | 'synthetic_fallback';
+  source: MarketDataSource;
   resolvedName?: string;
 }> {
   const ticker = rawTicker.trim().toUpperCase();
-  const cacheKey = `market:ohlcv:${ticker}:${range}`;
+  const cacheKey = `market:ohlcv:${config.marketDataProvider}:${ticker}:${range}`;
 
   const cached = await cache.getJson<{
     bars: OhlcvBar[];
-    source: 'yfinance' | 'synthetic_fallback';
+    source: MarketDataSource;
     resolvedName?: string;
   }>(cacheKey);
   if (cached) return cached;
@@ -781,6 +937,19 @@ export async function fetchOhlcv(
     config.nodeEnv === 'test' || config.marketDataProvider === 'synthetic';
 
   if (!shouldUseSyntheticDirectly) {
+    if (config.marketDataProvider === 'finnhub' && hasValidFinnhubKey()) {
+      const finnhubBars = await fetchFinnhubCandles(ticker, range, fetchImpl);
+      if (finnhubBars) {
+        const result = {
+          bars: finnhubBars,
+          source: 'finnhub' as const,
+          resolvedName: getTickerMetadata(ticker).name,
+        };
+        await cache.setJson(cacheKey, result, 300);
+        return result;
+      }
+    }
+
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 4000);
@@ -800,9 +969,26 @@ export async function fetchOhlcv(
       if (res.ok) {
         const json = (await res.json()) as YahooChartResponse;
         const parsed = parseYahooChartResponse(json);
+        let source: MarketDataSource = 'yfinance';
+        const bars = [...parsed.bars];
+
+        if (config.marketDataProvider === 'finnhub' && hasValidFinnhubKey()) {
+          const liveFinnhub = await fetchFinnhubQuote(ticker, fetchImpl);
+          if (liveFinnhub && bars.length > 0) {
+            const last = bars[bars.length - 1];
+            bars[bars.length - 1] = {
+              ...last,
+              close: liveFinnhub.price,
+              high: Math.max(last.high, liveFinnhub.high, liveFinnhub.price),
+              low: Math.min(last.low, liveFinnhub.low, liveFinnhub.price),
+            };
+            source = 'finnhub';
+          }
+        }
+
         const result = {
-          bars: parsed.bars,
-          source: 'yfinance' as const,
+          bars,
+          source,
           resolvedName: parsed.name,
         };
         await cache.setJson(cacheKey, result, 300);
@@ -823,14 +1009,29 @@ export async function fetchOhlcv(
   return fallback;
 }
 
-export async function getQuote(rawTicker: string): Promise<QuoteSnapshot> {
+export async function getQuote(
+  rawTicker: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<QuoteSnapshot> {
   const ticker = rawTicker.trim().toUpperCase();
-  const cacheKey = `market:quote:${ticker}`;
+  const cacheKey = `market:quote:${config.marketDataProvider}:${ticker}`;
   const cached = await cache.getJson<QuoteSnapshot>(cacheKey);
   if (cached) return cached;
 
+  if (
+    config.nodeEnv !== 'test' &&
+    config.marketDataProvider === 'finnhub' &&
+    hasValidFinnhubKey()
+  ) {
+    const liveQuote = await fetchFinnhubQuote(ticker, fetchImpl);
+    if (liveQuote) {
+      await cache.setJson(cacheKey, liveQuote, 60);
+      return liveQuote;
+    }
+  }
+
   const meta = getTickerMetadata(ticker);
-  const { bars, source, resolvedName } = await fetchOhlcv(ticker, '1y');
+  const { bars, source, resolvedName } = await fetchOhlcv(ticker, '1y', fetchImpl);
   const latest = bars[bars.length - 1];
   const prev = bars[bars.length - 2] ?? latest;
   const change = round2(latest.close - prev.close);
@@ -892,6 +1093,38 @@ export async function searchTickers(
 
   if (localMatches.length > 0 || config.nodeEnv === 'test') {
     return localMatches.slice(0, 12);
+  }
+
+  if (config.marketDataProvider === 'finnhub' && hasValidFinnhubKey()) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3000);
+      const url = `${FINNHUB_BASE_URL}/search?q=${encodeURIComponent(
+        query.trim()
+      )}&token=${encodeURIComponent(config.finnhubApiKey)}`;
+      const res = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (res.ok) {
+        const json = (await res.json()) as {
+          result?: Array<{ symbol?: string; description?: string; type?: string }>;
+        };
+        const matches = (json.result ?? [])
+          .filter((item) => item.symbol && !item.symbol.includes('.'))
+          .slice(0, 10)
+          .map((item) => ({
+            ticker: (item.symbol ?? '').toUpperCase(),
+            name: item.description ?? item.symbol ?? '',
+            sector: item.type ?? 'Equities',
+            exchange: 'US',
+          }));
+        if (matches.length > 0) return matches;
+      }
+    } catch {
+      // Fall through to Yahoo search fallback
+    }
   }
 
   // Fallback remote search if symbol isn't in curated list
