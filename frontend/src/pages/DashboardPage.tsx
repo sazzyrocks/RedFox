@@ -162,31 +162,29 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      {/* Understated Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-lg font-semibold tracking-tight text-[#E8EFF7]">
+          <h1 className="text-lg font-medium tracking-tight text-ink">
             Market Overview
           </h1>
-          <span className="font-mono-num text-xs text-[#A5B3C4]">
+          <span className="font-mono-num text-xs text-ink-2">
             {selectedTicker}
-            {analysis?.name ? ` · ${analysis.name}` : ''}
-            {quote ? ` · ${formatCurrency(quote.price)} (${formatPercent(quote.changePercent)})` : ''}
+            {analysis?.name ? ` (${analysis.name})` : ''}
+            {quote ? ` ${formatCurrency(quote.price)} ${formatPercent(quote.changePercent)}` : ''}
           </span>
         </div>
 
         <Link
           to="/predictions"
-          className="inline-flex items-center gap-1.5 self-start rounded-md bg-[#4CC3F7] px-3 py-1.5 text-xs font-medium text-[#04121C] transition-colors hover:bg-[#6FD2F9] sm:self-auto"
+          className="inline-flex items-center gap-1.5 self-start bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink transition-colors hover:opacity-90 sm:self-auto"
         >
           <span>Run Forecast</span>
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>
 
-      {/* Horizontal Hairline-Divided Ticker Tape Bar */}
       <section aria-label="Market Ticker Tape">
-        <div className="grid grid-cols-2 divide-y divide-[#1D2836] overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E] sm:grid-cols-3 sm:divide-y-0 sm:divide-x xl:grid-cols-6">
+        <div className="grid grid-cols-2 divide-y divide-rule overflow-hidden border border-rule bg-paper-2 sm:grid-cols-3 sm:divide-y-0 sm:divide-x xl:grid-cols-6">
           {tapeItems.map((item) => {
             const hasPrice = Number.isFinite(item.price);
             const positive = (item.changePercent ?? 0) >= 0;
@@ -199,22 +197,22 @@ export function DashboardPage() {
                 className={cn(
                   'flex flex-col items-start px-3 py-2.5 text-left transition-colors',
                   active
-                    ? 'border-b-2 border-b-[#4CC3F7] bg-[#141D28]'
-                    : 'border-b-2 border-b-transparent hover:bg-[#141D28]/60'
+                    ? 'border-b-2 border-b-accent bg-paper-3'
+                    : 'border-b-2 border-b-transparent hover:bg-paper-3/60'
                 )}
               >
                 <div className="flex w-full items-center justify-between gap-2">
-                  <span className="font-mono-num text-xs font-semibold text-[#E8EFF7]">
+                  <span className="font-mono-num text-xs font-medium text-ink">
                     {item.ticker}
                   </span>
                   <span
                     className={cn(
                       'inline-flex items-center gap-0.5 font-mono-num text-[11px] font-medium',
                       !hasPrice
-                        ? 'text-[#A5B3C4]'
+                        ? 'text-muted'
                         : positive
-                          ? 'text-[#34D399]'
-                          : 'text-[#F87171]'
+                          ? 'text-bullish'
+                          : 'text-bearish'
                     )}
                   >
                     {hasPrice &&
@@ -227,10 +225,10 @@ export function DashboardPage() {
                   </span>
                 </div>
                 <div className="mt-1 flex w-full items-baseline justify-between gap-2">
-                  <span className="font-mono-num text-sm font-semibold text-[#E8EFF7]">
+                  <span className="font-mono-num text-sm font-medium text-ink">
                     {hasPrice ? formatCurrency(item.price) : '—'}
                   </span>
-                  <span className="truncate text-[11px] text-[#A5B3C4]">{item.name}</span>
+                  <span className="truncate text-[11px] text-muted">{item.name}</span>
                 </div>
               </button>
             );
@@ -241,27 +239,24 @@ export function DashboardPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-md border border-[#F87171]/40 bg-[#F87171]/10 px-3.5 py-2.5 text-xs text-[#F87171]"
+          className="border border-bearish/40 bg-bearish/10 px-3.5 py-2.5 text-xs text-bearish"
         >
           {error}
         </div>
       )}
 
-      {/* 8/4 Workstation Grid */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        {/* Left 8 cols: Quote Header + Price Chart + Synchronized Oscillator Charts */}
         <div className="space-y-4 xl:col-span-8">
-          <div className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]">
-            {/* Quote Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1D2836] px-4 py-3">
+          <div className="overflow-hidden border border-rule bg-paper-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-4 py-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono-num text-base font-bold text-[#E8EFF7]">
+                  <span className="font-mono-num text-base font-medium text-ink">
                     {quote?.ticker || selectedTicker}
                   </span>
-                  <span className="text-xs text-[#A5B3C4]">{analysis?.name || quote?.name}</span>
+                  <span className="text-xs text-ink-2">{analysis?.name || quote?.name}</span>
                   {analysis?.source && (
-                    <span className="rounded-md border border-[#1D2836] bg-[#080D14] px-1.5 py-0.5 font-mono-num text-[10px] uppercase text-[#A5B3C4]">
+                    <span className="border border-rule bg-paper-3 px-1.5 py-0.5 font-mono-num text-[11px] text-muted">
                       {analysis.source}
                     </span>
                   )}
@@ -269,13 +264,13 @@ export function DashboardPage() {
 
                 {quote && (
                   <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                    <span className="font-mono-num text-2xl font-semibold text-[#E8EFF7]">
+                    <span className="font-mono-num text-2xl font-medium text-ink">
                       {formatCurrency(quote.price)}
                     </span>
                     <span
                       className={cn(
                         'inline-flex items-center gap-0.5 font-mono-num text-xs font-medium',
-                        isUp ? 'text-[#34D399]' : 'text-[#F87171]'
+                        isUp ? 'text-bullish' : 'text-bearish'
                       )}
                     >
                       {isUp ? (
@@ -286,27 +281,26 @@ export function DashboardPage() {
                       {formatSignedCurrency(quote.change)} ({formatPercent(quote.changePercent)})
                     </span>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono-num text-[11px] text-[#A5B3C4]">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono-num text-[11px] text-muted">
                       <span>
-                        O <span className="text-[#E8EFF7]">{formatCurrency(quote.open)}</span>
+                        O <span className="text-ink">{formatCurrency(quote.open)}</span>
                       </span>
                       <span>
-                        H <span className="text-[#E8EFF7]">{formatCurrency(quote.high)}</span>
+                        H <span className="text-ink">{formatCurrency(quote.high)}</span>
                       </span>
                       <span>
-                        L <span className="text-[#E8EFF7]">{formatCurrency(quote.low)}</span>
+                        L <span className="text-ink">{formatCurrency(quote.low)}</span>
                       </span>
                       <span>
-                        Vol <span className="text-[#E8EFF7]">{formatCompactNumber(quote.volume)}</span>
+                        Vol <span className="text-ink">{formatCompactNumber(quote.volume)}</span>
                       </span>
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Period Segmented Switch */}
               <div
-                className="inline-flex divide-x divide-[#1D2836] overflow-hidden rounded-md border border-[#1D2836] bg-[#080D14]"
+                className="inline-flex divide-x divide-rule border border-rule bg-paper-3"
                 role="group"
                 aria-label="Chart timeframe"
               >
@@ -319,8 +313,8 @@ export function DashboardPage() {
                     className={cn(
                       'px-2.5 py-1 font-mono-num text-xs font-medium transition-colors',
                       period === p.id
-                        ? 'border-b-2 border-b-[#4CC3F7] bg-[#141D28] text-[#E8EFF7]'
-                        : 'border-b-2 border-b-transparent text-[#A5B3C4] hover:bg-[#0E151E] hover:text-[#E8EFF7]'
+                        ? 'border-b-2 border-b-accent bg-paper-2 text-ink'
+                        : 'border-b-2 border-b-transparent text-muted hover:bg-paper-2/60 hover:text-ink'
                     )}
                   >
                     {p.label}
@@ -329,11 +323,10 @@ export function DashboardPage() {
               </div>
             </div>
 
-            {/* Candlestick Chart */}
             <div className="p-4">
               {loadingAnalysis && !analysis ? (
-                <div className="flex h-[380px] items-center justify-center rounded-md border border-[#1D2836] bg-[#080D14] font-mono-num text-xs text-[#A5B3C4]">
-                  Loading OHLCV &amp; technical indicators for {selectedTicker}...
+                <div className="flex h-[380px] items-center justify-center border border-rule bg-paper-3 font-mono-num text-xs text-muted">
+                  Loading OHLCV &amp; technical indicators for {selectedTicker}…
                 </div>
               ) : analysis ? (
                 <StockChart
@@ -351,25 +344,23 @@ export function DashboardPage() {
           )}
         </div>
 
-        {/* Right 4 cols: Technical Signals Table + Watchlist + Portfolio & Latest Forecast */}
         <div className="space-y-4 xl:col-span-4">
-          {/* Technical Signals Table */}
           <section
-            className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]"
+            className="overflow-hidden border border-rule bg-paper-2"
             aria-labelledby="technical-signals-heading"
           >
-            <div className="flex items-center justify-between border-b border-[#1D2836] px-3.5 py-2.5">
-              <h2 id="technical-signals-heading" className="text-xs font-semibold uppercase tracking-wider text-[#E8EFF7]">
+            <div className="flex items-center justify-between border-b border-rule px-3.5 py-2.5">
+              <h2 id="technical-signals-heading" className="text-xs font-medium text-ink">
                 Technical Signals
               </h2>
               <span
                 className={cn(
-                  'rounded-md border px-2 py-0.5 font-mono-num text-[11px] font-medium',
+                  'border px-2 py-0.5 font-mono-num text-[11px] font-medium',
                   trend?.regime?.includes('BULLISH')
-                    ? 'border-[#34D399]/30 bg-[#34D399]/10 text-[#34D399]'
+                    ? 'border-bullish/30 bg-bullish/10 text-bullish'
                     : trend?.regime?.includes('BEARISH')
-                      ? 'border-[#F87171]/30 bg-[#F87171]/10 text-[#F87171]'
-                      : 'border-[#1D2836] bg-[#141D28] text-[#A5B3C4]'
+                      ? 'border-bearish/30 bg-bearish/10 text-bearish'
+                      : 'border-rule bg-paper-3 text-ink-2'
                 )}
               >
                 {trend?.regime ?? 'NEUTRAL'}
@@ -378,72 +369,72 @@ export function DashboardPage() {
             </div>
 
             <table className="w-full text-xs">
-              <tbody className="divide-y divide-[#1D2836]">
-                <tr className="hover:bg-[#141D28]/50">
-                  <td className="px-3.5 py-2 text-[#A5B3C4]">RSI (14)</td>
-                  <td className="px-3.5 py-2 text-right font-mono-num text-[#E8EFF7]">
+              <tbody className="divide-y divide-rule-2">
+                <tr className="transition-colors hover:bg-paper-3/60">
+                  <td className="px-3.5 py-2 text-ink-2">RSI (14)</td>
+                  <td className="px-3.5 py-2 text-right font-mono-num text-ink">
                     <span>{formatNumber(latest?.rsi14, 1)}</span>
                     <span
                       className={cn(
                         'ml-2 text-[11px]',
                         (rsiValue ?? 50) >= 70
-                          ? 'text-[#F87171]'
+                          ? 'text-bearish'
                           : (rsiValue ?? 50) <= 30
-                            ? 'text-[#34D399]'
-                            : 'text-[#A5B3C4]'
+                            ? 'text-bullish'
+                            : 'text-muted'
                       )}
                     >
                       {rsiLabel}
                     </span>
                   </td>
                 </tr>
-                <tr className="hover:bg-[#141D28]/50">
-                  <td className="px-3.5 py-2 text-[#A5B3C4]">MACD (12, 26, 9)</td>
-                  <td className="px-3.5 py-2 text-right font-mono-num text-[#E8EFF7]">
+                <tr className="transition-colors hover:bg-paper-3/60">
+                  <td className="px-3.5 py-2 text-ink-2">MACD (12, 26, 9)</td>
+                  <td className="px-3.5 py-2 text-right font-mono-num text-ink">
                     <span>{formatNumber(latest?.macd, 2)}</span>
-                    <span className="ml-2 text-[11px] text-[#A5B3C4]">
+                    <span className="ml-2 text-[11px] text-muted">
                       Sig {formatNumber(latest?.macdSignal, 2)}
                     </span>
                     <span
                       className={cn(
                         'ml-2 text-[11px]',
-                        (latest?.macdHistogram ?? 0) >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'
+                        (latest?.macdHistogram ?? 0) >= 0 ? 'text-bullish' : 'text-bearish'
                       )}
                     >
                       H {formatNumber(latest?.macdHistogram, 2)}
                     </span>
                   </td>
                 </tr>
-                <tr className="hover:bg-[#141D28]/50">
-                  <td className="px-3.5 py-2 text-[#A5B3C4]">SMA 20</td>
-                  <td className="px-3.5 py-2 text-right font-mono-num text-[#E8EFF7]">
+                <tr className="transition-colors hover:bg-paper-3/60">
+                  <td className="px-3.5 py-2 text-ink-2">SMA 20</td>
+                  <td className="px-3.5 py-2 text-right font-mono-num text-ink">
                     {formatCurrency(latest?.sma20)}
                   </td>
                 </tr>
-                <tr className="hover:bg-[#141D28]/50">
-                  <td className="px-3.5 py-2 text-[#A5B3C4]">SMA 50</td>
-                  <td className="px-3.5 py-2 text-right font-mono-num text-[#E8EFF7]">
+                <tr className="transition-colors hover:bg-paper-3/60">
+                  <td className="px-3.5 py-2 text-ink-2">SMA 50</td>
+                  <td className="px-3.5 py-2 text-right font-mono-num text-ink">
                     {formatCurrency(latest?.sma50)}
                   </td>
                 </tr>
-                <tr className="hover:bg-[#141D28]/50">
-                  <td className="px-3.5 py-2 text-[#A5B3C4]">SMA 200</td>
-                  <td className="px-3.5 py-2 text-right font-mono-num text-[#E8EFF7]">
+                <tr className="transition-colors hover:bg-paper-3/60">
+                  <td className="px-3.5 py-2 text-ink-2">SMA 200</td>
+                  <td className="px-3.5 py-2 text-right font-mono-num text-ink">
                     {formatCurrency(latest?.sma200)}
                   </td>
                 </tr>
-                <tr className="hover:bg-[#141D28]/50">
-                  <td className="px-3.5 py-2 text-[#A5B3C4]">ATR (14)</td>
-                  <td className="px-3.5 py-2 text-right font-mono-num text-[#E8EFF7]">
+                <tr className="transition-colors hover:bg-paper-3/60">
+                  <td className="px-3.5 py-2 text-ink-2">ATR (14)</td>
+                  <td className="px-3.5 py-2 text-right font-mono-num text-ink">
                     {formatCurrency(latest?.atr14)}
                   </td>
                 </tr>
-                <tr className="hover:bg-[#141D28]/50">
-                  <td className="px-3.5 py-2 text-[#A5B3C4]">Regime</td>
-                  <td className="px-3.5 py-2 text-right font-mono-num text-[#E8EFF7]">
+                <tr className="transition-colors hover:bg-paper-3/60">
+                  <td className="px-3.5 py-2 text-ink-2">Regime</td>
+                  <td className="px-3.5 py-2 text-right font-mono-num text-ink">
                     {trend?.regime ?? 'NEUTRAL'}
                     {trend?.signals?.[0] ? (
-                      <span className="block truncate text-[11px] font-sans text-[#A5B3C4]">
+                      <span className="block truncate font-body text-[11px] text-muted">
                         {trend.signals[0]}
                       </span>
                     ) : null}
@@ -453,21 +444,20 @@ export function DashboardPage() {
             </table>
           </section>
 
-          {/* Watchlist Panel */}
           <section
-            className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]"
+            className="overflow-hidden border border-rule bg-paper-2"
             aria-labelledby="watchlist-heading"
           >
-            <div className="flex items-center justify-between border-b border-[#1D2836] px-3.5 py-2.5">
-              <h2 id="watchlist-heading" className="text-xs font-semibold uppercase tracking-wider text-[#E8EFF7]">
+            <div className="flex items-center justify-between border-b border-rule px-3.5 py-2.5">
+              <h2 id="watchlist-heading" className="text-xs font-medium text-ink">
                 Watchlist
               </h2>
-              <span className="font-mono-num text-[11px] text-[#A5B3C4]">
+              <span className="font-mono-num text-[11px] text-muted">
                 {watchlist.length} symbols
               </span>
             </div>
 
-            <form onSubmit={handleAddWatchlist} className="flex gap-2 border-b border-[#1D2836] p-2.5">
+            <form onSubmit={handleAddWatchlist} className="flex gap-2 border-b border-rule p-2.5">
               <label htmlFor="add-watchlist-ticker" className="visually-hidden">
                 Add ticker to watchlist
               </label>
@@ -479,21 +469,21 @@ export function DashboardPage() {
                 placeholder="Add ticker (e.g. TSLA)"
                 spellCheck={false}
                 autoCapitalize="characters"
-                className="h-8 flex-1 rounded-md border border-[#1D2836] bg-[#080D14] px-2.5 font-mono-num text-xs uppercase text-[#E8EFF7] placeholder-[#7E8FA3] focus:border-[#4CC3F7] focus:outline-none"
+                className="h-8 flex-1 border border-rule bg-paper px-2.5 font-mono-num text-xs text-ink placeholder-muted focus:border-accent focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={watchlistBusy || !newWatchTicker.trim()}
-                className="inline-flex h-8 items-center gap-1 rounded-md border border-[#1D2836] bg-[#141D28] px-2.5 text-xs font-medium text-[#E8EFF7] transition-colors hover:border-[#4CC3F7] disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1 border border-rule bg-paper-3 px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent disabled:opacity-55"
               >
-                <Plus className="h-3.5 w-3.5 text-[#4CC3F7]" aria-hidden="true" />
+                <Plus className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                 <span>Add</span>
               </button>
             </form>
 
-            <ul className="divide-y divide-[#1D2836]">
+            <ul className="divide-y divide-rule-2">
               {watchlist.length === 0 ? (
-                <li className="px-3.5 py-4 text-center text-xs text-[#A5B3C4]">
+                <li className="px-3.5 py-4 text-center text-xs text-muted">
                   No symbols saved in watchlist yet.
                 </li>
               ) : (
@@ -507,8 +497,8 @@ export function DashboardPage() {
                       className={cn(
                         'flex items-center justify-between transition-colors',
                         active
-                          ? 'border-l-2 border-l-[#4CC3F7] bg-[#141D28]'
-                          : 'hover:bg-[#141D28]/50'
+                          ? 'border-l-2 border-l-accent bg-paper-3'
+                          : 'hover:bg-paper-3/60'
                       )}
                     >
                       <button
@@ -517,22 +507,22 @@ export function DashboardPage() {
                         className="flex flex-1 items-center justify-between px-3.5 py-2 text-left"
                       >
                         <div className="min-w-0 pr-2">
-                          <div className="font-mono-num text-xs font-semibold text-[#E8EFF7]">
+                          <div className="font-mono-num text-xs font-medium text-ink">
                             {item.ticker}
                           </div>
-                          <div className="max-w-[130px] truncate text-[11px] text-[#A5B3C4]">
+                          <div className="max-w-[130px] truncate text-[11px] text-muted">
                             {q?.name || 'Equity'}
                           </div>
                         </div>
                         <div className="text-right font-mono-num">
-                          <div className="text-xs font-medium text-[#E8EFF7]">
+                          <div className="text-xs font-medium text-ink">
                             {q ? formatCurrency(q.price) : '—'}
                           </div>
                           {q && (
                             <div
                               className={cn(
                                 'text-[11px]',
-                                pos ? 'text-[#34D399]' : 'text-[#F87171]'
+                                pos ? 'text-bullish' : 'text-bearish'
                               )}
                             >
                               {formatPercent(q.changePercent)}
@@ -545,7 +535,7 @@ export function DashboardPage() {
                         aria-label={`Remove ${item.ticker} from watchlist`}
                         onClick={() => handleRemoveWatchlist(item.ticker)}
                         disabled={watchlistBusy}
-                        className="mr-2 rounded-md p-1.5 text-[#A5B3C4] transition-colors hover:bg-[#080D14] hover:text-[#F87171]"
+                        className="mr-2 p-1.5 text-muted transition-colors hover:bg-paper hover:text-bearish"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -556,18 +546,17 @@ export function DashboardPage() {
             </ul>
           </section>
 
-          {/* Portfolio Summary */}
           <section
-            className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]"
+            className="overflow-hidden border border-rule bg-paper-2"
             aria-labelledby="portfolio-snap-heading"
           >
-            <div className="flex items-center justify-between border-b border-[#1D2836] px-3.5 py-2.5">
-              <h2 id="portfolio-snap-heading" className="text-xs font-semibold uppercase tracking-wider text-[#E8EFF7]">
+            <div className="flex items-center justify-between border-b border-rule px-3.5 py-2.5">
+              <h2 id="portfolio-snap-heading" className="text-xs font-medium text-ink">
                 Portfolio
               </h2>
               <Link
                 to="/portfolio"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#4CC3F7] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
               >
                 <span>Open Ledger</span>
                 <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -576,60 +565,59 @@ export function DashboardPage() {
 
             {portfolio ? (
               <table className="w-full text-xs">
-                <tbody className="divide-y divide-[#1D2836]">
-                  <tr className="hover:bg-[#141D28]/50">
-                    <td className="px-3.5 py-2 text-[#A5B3C4]">Market Value</td>
-                    <td className="px-3.5 py-2 text-right font-mono-num font-semibold text-[#E8EFF7]">
+                <tbody className="divide-y divide-rule-2">
+                  <tr className="transition-colors hover:bg-paper-3/60">
+                    <td className="px-3.5 py-2 text-ink-2">Market Value</td>
+                    <td className="px-3.5 py-2 text-right font-mono-num font-medium text-ink">
                       {formatCurrency(portfolio.totalValue)}
                     </td>
                   </tr>
-                  <tr className="hover:bg-[#141D28]/50">
-                    <td className="px-3.5 py-2 text-[#A5B3C4]">Unrealized P&amp;L</td>
+                  <tr className="transition-colors hover:bg-paper-3/60">
+                    <td className="px-3.5 py-2 text-ink-2">Unrealized P&amp;L</td>
                     <td
                       className={cn(
                         'px-3.5 py-2 text-right font-mono-num font-medium',
-                        portfolio.unrealizedPnl >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'
+                        portfolio.unrealizedPnl >= 0 ? 'text-bullish' : 'text-bearish'
                       )}
                     >
                       {formatSignedCurrency(portfolio.unrealizedPnl)} ({formatPercent(portfolio.unrealizedPnlPercent)})
                     </td>
                   </tr>
-                  <tr className="hover:bg-[#141D28]/50">
-                    <td className="px-3.5 py-2 text-[#A5B3C4]">Realized P&amp;L</td>
+                  <tr className="transition-colors hover:bg-paper-3/60">
+                    <td className="px-3.5 py-2 text-ink-2">Realized P&amp;L</td>
                     <td
                       className={cn(
                         'px-3.5 py-2 text-right font-mono-num font-medium',
-                        portfolio.realizedPnl >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'
+                        portfolio.realizedPnl >= 0 ? 'text-bullish' : 'text-bearish'
                       )}
                     >
                       {formatSignedCurrency(portfolio.realizedPnl)}
                     </td>
                   </tr>
-                  <tr className="hover:bg-[#141D28]/50">
-                    <td className="px-3.5 py-2 text-[#A5B3C4]">Active Positions</td>
-                    <td className="px-3.5 py-2 text-right font-mono-num font-medium text-[#E8EFF7]">
+                  <tr className="transition-colors hover:bg-paper-3/60">
+                    <td className="px-3.5 py-2 text-ink-2">Active Positions</td>
+                    <td className="px-3.5 py-2 text-right font-mono-num font-medium text-ink">
                       {portfolio.holdingsCount}
                     </td>
                   </tr>
                 </tbody>
               </table>
             ) : (
-              <p className="px-3.5 py-3 text-xs text-[#A5B3C4]">Loading portfolio metrics...</p>
+              <p className="px-3.5 py-3 text-xs text-muted">Loading portfolio metrics…</p>
             )}
           </section>
 
-          {/* Latest Forecast Summary */}
           <section
-            className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]"
+            className="overflow-hidden border border-rule bg-paper-2"
             aria-labelledby="prediction-snap-heading"
           >
-            <div className="flex items-center justify-between border-b border-[#1D2836] px-3.5 py-2.5">
-              <h2 id="prediction-snap-heading" className="text-xs font-semibold uppercase tracking-wider text-[#E8EFF7]">
-                Latest Forecast · {selectedTicker}
+            <div className="flex items-center justify-between border-b border-rule px-3.5 py-2.5">
+              <h2 id="prediction-snap-heading" className="text-xs font-medium text-ink">
+                Latest Forecast {selectedTicker}
               </h2>
               <Link
                 to="/predictions"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#4CC3F7] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
               >
                 <span>Predictions</span>
                 <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -638,46 +626,46 @@ export function DashboardPage() {
 
             {latestPrediction ? (
               <div>
-                <div className="flex items-center justify-between border-b border-[#1D2836] px-3.5 py-2 text-xs">
-                  <span className="font-mono-num uppercase text-[#A5B3C4]">
-                    {latestPrediction.model} · {latestPrediction.horizonDays}D
+                <div className="flex items-center justify-between border-b border-rule px-3.5 py-2 text-xs">
+                  <span className="font-mono-num text-ink-2">
+                    {latestPrediction.model} ({latestPrediction.horizonDays}D)
                   </span>
                   <span
                     className={cn(
-                      'rounded-md border px-2 py-0.5 font-mono-num text-[11px] font-medium',
+                      'border px-2 py-0.5 font-mono-num text-[11px] font-medium',
                       latestPrediction.direction === 'BULLISH'
-                        ? 'border-[#34D399]/30 bg-[#34D399]/10 text-[#34D399]'
+                        ? 'border-bullish/30 bg-bullish/10 text-bullish'
                         : latestPrediction.direction === 'BEARISH'
-                          ? 'border-[#F87171]/30 bg-[#F87171]/10 text-[#F87171]'
-                          : 'border-[#1D2836] bg-[#141D28] text-[#A5B3C4]'
+                          ? 'border-bearish/30 bg-bearish/10 text-bearish'
+                          : 'border-rule bg-paper-3 text-ink-2'
                     )}
                   >
                     {latestPrediction.direction}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 divide-x divide-[#1D2836] font-mono-num text-xs">
+                <div className="grid grid-cols-3 divide-x divide-rule font-mono-num text-xs">
                   <div className="px-3 py-2.5">
-                    <div className="text-[10px] uppercase text-[#A5B3C4]">Low</div>
-                    <div className="mt-0.5 font-semibold text-[#F87171]">
+                    <div className="text-[11px] text-muted">Low</div>
+                    <div className="mt-0.5 font-medium text-bearish">
                       {formatCurrency(latestPrediction.predictedLow)}
                     </div>
                   </div>
                   <div className="px-3 py-2.5">
-                    <div className="text-[10px] uppercase text-[#A5B3C4]">Median</div>
-                    <div className="mt-0.5 font-semibold text-[#E8EFF7]">
+                    <div className="text-[11px] text-muted">Median</div>
+                    <div className="mt-0.5 font-medium text-ink">
                       {formatCurrency(latestPrediction.predictedMedian)}
                     </div>
                   </div>
                   <div className="px-3 py-2.5">
-                    <div className="text-[10px] uppercase text-[#A5B3C4]">High</div>
-                    <div className="mt-0.5 font-semibold text-[#34D399]">
+                    <div className="text-[11px] text-muted">High</div>
+                    <div className="mt-0.5 font-medium text-bullish">
                       {formatCurrency(latestPrediction.predictedHigh)}
                     </div>
                   </div>
                 </div>
               </div>
             ) : (
-              <p className="px-3.5 py-3 text-xs text-[#A5B3C4]">
+              <p className="px-3.5 py-3 text-xs text-muted">
                 No forecast generated for {selectedTicker} yet.
               </p>
             )}
