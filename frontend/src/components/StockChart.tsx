@@ -13,6 +13,7 @@ import {
 } from 'lightweight-charts';
 import type { AnalysisIndicatorPoint, OHLCVBar } from '../types/api';
 import { applyVisibleRange, publishVisibleRange, subscribeVisibleRange } from '../lib/chartSync';
+import { getChartPalette } from '../lib/chartTheme';
 import { cn } from '../lib/cn';
 
 export interface OverlayConfig {
@@ -51,14 +52,14 @@ const OVERLAY_BUTTONS: Array<{
   key: keyof OverlayConfig;
   label: string;
   title: string;
-  color: string;
+  dotClass: string;
 }> = [
-  { key: 'sma20', label: 'SMA 20', title: 'Simple Moving Average (20)', color: '#FBBF24' },
-  { key: 'sma50', label: 'SMA 50', title: 'Simple Moving Average (50)', color: '#60A5FA' },
-  { key: 'sma200', label: 'SMA 200', title: 'Simple Moving Average (200)', color: '#C084FC' },
-  { key: 'ema12', label: 'EMA 12', title: 'Exponential Moving Average (12)', color: '#2DD4BF' },
-  { key: 'ema26', label: 'EMA 26', title: 'Exponential Moving Average (26)', color: '#FB7185' },
-  { key: 'bollinger', label: 'BB', title: 'Bollinger Bands (20, 2)', color: '#A5B3C4' },
+  { key: 'sma20', label: 'SMA 20', title: 'Simple Moving Average (20)', dotClass: 'bg-warning' },
+  { key: 'sma50', label: 'SMA 50', title: 'Simple Moving Average (50)', dotClass: 'bg-accent-2' },
+  { key: 'sma200', label: 'SMA 200', title: 'Simple Moving Average (200)', dotClass: 'bg-accent' },
+  { key: 'ema12', label: 'EMA 12', title: 'Exponential Moving Average (12)', dotClass: 'bg-bullish' },
+  { key: 'ema26', label: 'EMA 26', title: 'Exponential Moving Average (26)', dotClass: 'bg-bearish' },
+  { key: 'bollinger', label: 'BB', title: 'Bollinger Bands (20, 2)', dotClass: 'bg-muted' },
 ];
 
 export function StockChart({
@@ -113,6 +114,7 @@ export function StockChart({
     const container = containerRef.current;
     if (!container || sortedBars.length === 0) return;
 
+    const palette = getChartPalette();
     let chart: IChartApi | null = null;
     try {
       setChartError(null);
@@ -120,25 +122,25 @@ export function StockChart({
         width: container.clientWidth || 720,
         height,
         layout: {
-          background: { type: ColorType.Solid, color: '#0E151E' },
-          textColor: '#A5B3C4',
-          fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+          background: { type: ColorType.Solid, color: palette.surface },
+          textColor: palette.text,
+          fontFamily: 'Geist Mono, ui-monospace, monospace',
           fontSize: 11,
         },
         grid: {
-          vertLines: { color: 'rgba(29, 40, 54, 0.55)' },
-          horzLines: { color: 'rgba(29, 40, 54, 0.55)' },
+          vertLines: { color: palette.grid },
+          horzLines: { color: palette.grid },
         },
         crosshair: {
           mode: CrosshairMode.Normal,
-          vertLine: { color: '#4CC3F7', width: 1, style: LineStyle.Dashed },
-          horzLine: { color: '#4CC3F7', width: 1, style: LineStyle.Dashed },
+          vertLine: { color: palette.accent, width: 1, style: LineStyle.Dashed },
+          horzLine: { color: palette.accent, width: 1, style: LineStyle.Dashed },
         },
         rightPriceScale: {
-          borderColor: '#1D2836',
+          borderColor: palette.border,
         },
         timeScale: {
-          borderColor: '#1D2836',
+          borderColor: palette.border,
           timeVisible: false,
           rightOffset: forecast ? 8 : 3,
         },
@@ -158,12 +160,12 @@ export function StockChart({
       chartRef.current = chart;
 
       const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: '#34D399',
-        downColor: '#F87171',
-        borderUpColor: '#34D399',
-        borderDownColor: '#F87171',
-        wickUpColor: '#34D399',
-        wickDownColor: '#F87171',
+        upColor: palette.up,
+        downColor: palette.down,
+        borderUpColor: palette.up,
+        borderDownColor: palette.down,
+        wickUpColor: palette.up,
+        wickDownColor: palette.down,
       });
 
       candleSeries.setData(
@@ -187,7 +189,7 @@ export function StockChart({
         sortedBars.map((b) => ({
           time: toChartTime(b.time),
           value: b.volume,
-          color: b.close >= b.open ? 'rgba(52, 211, 153, 0.22)' : 'rgba(248, 113, 113, 0.22)',
+          color: b.close >= b.open ? palette.upVol : palette.downVol,
         }))
       );
 
@@ -199,7 +201,7 @@ export function StockChart({
       if (sortedIndicators.length > 0) {
         if (overlays.sma20) {
           const s = chart.addSeries(LineSeries, {
-            color: '#FBBF24',
+            color: palette.amber,
             lineWidth: 1,
             title: 'SMA 20',
             priceLineVisible: false,
@@ -208,7 +210,7 @@ export function StockChart({
         }
         if (overlays.sma50) {
           const s = chart.addSeries(LineSeries, {
-            color: '#60A5FA',
+            color: palette.accent2,
             lineWidth: 1,
             title: 'SMA 50',
             priceLineVisible: false,
@@ -217,7 +219,7 @@ export function StockChart({
         }
         if (overlays.sma200) {
           const s = chart.addSeries(LineSeries, {
-            color: '#C084FC',
+            color: palette.accent,
             lineWidth: 1,
             title: 'SMA 200',
             priceLineVisible: false,
@@ -226,7 +228,7 @@ export function StockChart({
         }
         if (overlays.ema12) {
           const s = chart.addSeries(LineSeries, {
-            color: '#2DD4BF',
+            color: palette.up,
             lineWidth: 1,
             lineStyle: LineStyle.Dotted,
             title: 'EMA 12',
@@ -236,7 +238,7 @@ export function StockChart({
         }
         if (overlays.ema26) {
           const s = chart.addSeries(LineSeries, {
-            color: '#FB7185',
+            color: palette.down,
             lineWidth: 1,
             lineStyle: LineStyle.Dotted,
             title: 'EMA 26',
@@ -246,14 +248,14 @@ export function StockChart({
         }
         if (overlays.bollinger) {
           const upper = chart.addSeries(LineSeries, {
-            color: 'rgba(139, 148, 158, 0.55)',
+            color: palette.slate,
             lineWidth: 1,
             lineStyle: LineStyle.Dashed,
             title: 'BB Upper',
             priceLineVisible: false,
           });
           const lower = chart.addSeries(LineSeries, {
-            color: 'rgba(139, 148, 158, 0.55)',
+            color: palette.slate,
             lineWidth: 1,
             lineStyle: LineStyle.Dashed,
             title: 'BB Lower',
@@ -270,19 +272,19 @@ export function StockChart({
         const targetT = toChartTime(forecast.targetTime);
         if (String(targetT) > String(baseT)) {
           const highLine = chart.addSeries(LineSeries, {
-            color: '#34D399',
+            color: palette.up,
             lineWidth: 2,
             lineStyle: LineStyle.Dashed,
             title: 'Forecast High',
           });
           const medianLine = chart.addSeries(LineSeries, {
-            color: '#4CC3F7',
+            color: palette.accent,
             lineWidth: 2,
             lineStyle: LineStyle.Solid,
             title: 'Forecast Median',
           });
           const lowLine = chart.addSeries(LineSeries, {
-            color: '#F87171',
+            color: palette.down,
             lineWidth: 2,
             lineStyle: LineStyle.Dashed,
             title: 'Forecast Low',
@@ -305,7 +307,6 @@ export function StockChart({
 
       chart.timeScale().fitContent();
 
-      // Pan/zoom sync runs outside React so a drag never re-renders the page.
       chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
         if (range) publishVisibleRange(range);
       });
@@ -381,11 +382,11 @@ export function StockChart({
     <div className="space-y-2.5" data-testid="stock-chart-wrapper">
       {showOverlayControls && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs text-[#A5B3C4]">
-            <span className="font-mono-num font-semibold text-[#E8EFF7]">{ticker}</span>
-            <span>OHLCV</span>
+          <div className="flex items-center gap-2 text-xs text-ink-2">
+            <span className="font-mono-num font-medium text-ink">{ticker}</span>
+            <span className="text-muted">OHLCV</span>
             {forecast && (
-              <span className="inline-flex items-center rounded-md border border-[#4CC3F7]/40 bg-[#4CC3F7]/10 px-2 py-0.5 font-mono-num text-[11px] font-medium text-[#4CC3F7]">
+              <span className="inline-flex items-center border border-accent/40 bg-accent/10 px-2 py-0.5 font-mono-num text-[11px] font-medium text-accent">
                 Forecast Cone
               </span>
             )}
@@ -393,7 +394,7 @@ export function StockChart({
 
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="inline-flex items-center divide-x divide-[#1D2836] overflow-hidden rounded-md border border-[#1D2836] bg-[#080D14]"
+              className="inline-flex items-center divide-x divide-rule border border-rule bg-paper-3"
               role="group"
               aria-label="Chart zoom"
             >
@@ -403,7 +404,7 @@ export function StockChart({
                 disabled={Boolean(chartError)}
                 title="Zoom out"
                 aria-label="Zoom out"
-                className="inline-flex h-7 w-7 items-center justify-center text-[#A5B3C4] transition-colors hover:bg-[#141D28] hover:text-[#E8EFF7] disabled:opacity-40"
+                className="inline-flex h-7 w-7 items-center justify-center text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink disabled:opacity-40"
               >
                 <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -413,7 +414,7 @@ export function StockChart({
                 disabled={Boolean(chartError)}
                 title="Zoom in"
                 aria-label="Zoom in"
-                className="inline-flex h-7 w-7 items-center justify-center text-[#A5B3C4] transition-colors hover:bg-[#141D28] hover:text-[#E8EFF7] disabled:opacity-40"
+                className="inline-flex h-7 w-7 items-center justify-center text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink disabled:opacity-40"
               >
                 <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -423,14 +424,14 @@ export function StockChart({
                 disabled={Boolean(chartError)}
                 title="Reset zoom to fit data"
                 aria-label="Reset zoom to fit data"
-                className="inline-flex h-7 w-7 items-center justify-center text-[#A5B3C4] transition-colors hover:bg-[#141D28] hover:text-[#E8EFF7] disabled:opacity-40"
+                className="inline-flex h-7 w-7 items-center justify-center text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink disabled:opacity-40"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
 
             <div
-              className="inline-flex items-center divide-x divide-[#1D2836] overflow-hidden rounded-md border border-[#1D2836] bg-[#080D14]"
+              className="inline-flex items-center divide-x divide-rule border border-rule bg-paper-3"
               role="group"
               aria-label="Technical overlay toggles"
             >
@@ -446,13 +447,16 @@ export function StockChart({
                     className={cn(
                       'inline-flex items-center gap-1.5 px-2.5 py-1 font-mono-num text-[11px] font-medium transition-colors',
                       active
-                        ? 'bg-[#141D28] text-[#E8EFF7]'
-                        : 'bg-transparent text-[#A5B3C4] hover:bg-[#0E151E] hover:text-[#E8EFF7]'
+                        ? 'bg-paper-2 text-ink'
+                        : 'bg-transparent text-muted hover:bg-paper-2/60 hover:text-ink'
                     )}
                   >
                     <span
-                      className="h-1.5 w-1.5 shrink-0"
-                      style={{ backgroundColor: btn.color, opacity: active ? 1 : 0.35 }}
+                      className={cn(
+                        'h-1.5 w-1.5 shrink-0',
+                        btn.dotClass,
+                        active ? 'opacity-100' : 'opacity-35'
+                      )}
                       aria-hidden="true"
                     />
                     <span>{btn.label}</span>
@@ -466,18 +470,18 @@ export function StockChart({
 
       {chartError ? (
         <div
-          className="flex flex-col items-center justify-center rounded-md border border-[#1D2836] bg-[#0E151E] p-6 text-center"
+          className="flex flex-col items-center justify-center border border-rule bg-paper-2 p-6 text-center"
           style={{ minHeight: `${height}px` }}
         >
-          <p className="font-mono-num text-sm font-medium text-[#E8EFF7]">
+          <p className="font-mono-num text-sm font-medium text-ink">
             {ticker} Price Series ({sortedBars.length} bars)
           </p>
-          <p className="mt-1 text-xs text-[#A5B3C4]">{chartError}</p>
+          <p className="mt-1 text-xs text-muted">{chartError}</p>
         </div>
       ) : (
         <div
           ref={containerRef}
-          className="w-full overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]"
+          className="w-full overflow-hidden border border-rule bg-paper-2"
           style={{ minHeight: `${height}px` }}
           aria-label={`${ticker} candlestick price chart`}
         />
