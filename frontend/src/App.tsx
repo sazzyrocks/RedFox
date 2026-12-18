@@ -32,8 +32,8 @@ function RequireAuth({ children }: { children: ReactNode }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-[#080D14] text-sm text-[#A5B3C4]">
-        Restoring workspace session...
+      <div className="flex min-h-[100dvh] items-center justify-center bg-paper text-sm text-muted">
+        Restoring workspace session…
       </div>
     );
   }
@@ -49,8 +49,8 @@ function PublicAuthRoute() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-[#080D14] text-sm text-[#A5B3C4]">
-        Restoring workspace session...
+      <div className="flex min-h-[100dvh] items-center justify-center bg-paper text-sm text-muted">
+        Restoring workspace session…
       </div>
     );
   }
