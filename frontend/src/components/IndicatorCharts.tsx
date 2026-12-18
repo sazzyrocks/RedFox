@@ -10,6 +10,7 @@ import {
 } from 'lightweight-charts';
 import type { AnalysisIndicatorPoint } from '../types/api';
 import { applyVisibleRange, publishVisibleRange, subscribeVisibleRange } from '../lib/chartSync';
+import { getChartPalette } from '../lib/chartTheme';
 
 interface IndicatorChartsProps {
   indicators: AnalysisIndicatorPoint[];
@@ -41,23 +42,24 @@ export function IndicatorCharts({ indicators }: IndicatorChartsProps) {
     const container = rsiRef.current;
     if (!container || sorted.length === 0) return;
 
+    const palette = getChartPalette();
     let chart: IChartApi | null = null;
     try {
       chart = createChart(container, {
         width: container.clientWidth || 600,
         height: 150,
         layout: {
-          background: { type: ColorType.Solid, color: '#0E151E' },
-          textColor: '#A5B3C4',
-          fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+          background: { type: ColorType.Solid, color: palette.surface },
+          textColor: palette.text,
+          fontFamily: 'Geist Mono, ui-monospace, monospace',
           fontSize: 10,
         },
         grid: {
-          vertLines: { color: 'rgba(29, 40, 54, 0.55)' },
-          horzLines: { color: 'rgba(29, 40, 54, 0.55)' },
+          vertLines: { color: palette.grid },
+          horzLines: { color: palette.grid },
         },
-        rightPriceScale: { borderColor: '#1D2836' },
-        timeScale: { borderColor: '#1D2836', visible: false },
+        rightPriceScale: { borderColor: palette.border },
+        timeScale: { borderColor: palette.border, visible: false },
       });
       rsiChartRef.current = chart;
 
@@ -66,7 +68,7 @@ export function IndicatorCharts({ indicators }: IndicatorChartsProps) {
         .map((p) => ({ time: toTime(p.time), value: p.rsi14 }));
 
       const rsiSeries = chart.addSeries(LineSeries, {
-        color: '#60A5FA',
+        color: palette.accent2,
         lineWidth: 2,
         title: 'RSI(14)',
       });
@@ -74,7 +76,7 @@ export function IndicatorCharts({ indicators }: IndicatorChartsProps) {
 
       if (validRsi.length >= 2) {
         const overbought = chart.addSeries(LineSeries, {
-          color: 'rgba(248, 113, 113, 0.45)',
+          color: palette.down,
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
           priceLineVisible: false,
@@ -86,7 +88,7 @@ export function IndicatorCharts({ indicators }: IndicatorChartsProps) {
         ]);
 
         const oversold = chart.addSeries(LineSeries, {
-          color: 'rgba(52, 211, 153, 0.45)',
+          color: palette.up,
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
           priceLineVisible: false,
@@ -144,23 +146,24 @@ export function IndicatorCharts({ indicators }: IndicatorChartsProps) {
     const container = macdRef.current;
     if (!container || sorted.length === 0) return;
 
+    const palette = getChartPalette();
     let chart: IChartApi | null = null;
     try {
       chart = createChart(container, {
         width: container.clientWidth || 600,
         height: 150,
         layout: {
-          background: { type: ColorType.Solid, color: '#0E151E' },
-          textColor: '#A5B3C4',
-          fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+          background: { type: ColorType.Solid, color: palette.surface },
+          textColor: palette.text,
+          fontFamily: 'Geist Mono, ui-monospace, monospace',
           fontSize: 10,
         },
         grid: {
-          vertLines: { color: 'rgba(29, 40, 54, 0.55)' },
-          horzLines: { color: 'rgba(29, 40, 54, 0.55)' },
+          vertLines: { color: palette.grid },
+          horzLines: { color: palette.grid },
         },
-        rightPriceScale: { borderColor: '#1D2836' },
-        timeScale: { borderColor: '#1D2836' },
+        rightPriceScale: { borderColor: palette.border },
+        timeScale: { borderColor: palette.border },
       });
       macdChartRef.current = chart;
 
@@ -173,12 +176,12 @@ export function IndicatorCharts({ indicators }: IndicatorChartsProps) {
           .map((p) => ({
             time: toTime(p.time),
             value: p.macdHistogram,
-            color: p.macdHistogram >= 0 ? 'rgba(52, 211, 153, 0.55)' : 'rgba(248, 113, 113, 0.55)',
+            color: p.macdHistogram >= 0 ? palette.upVol : palette.downVol,
           }))
       );
 
       const macdLine = chart.addSeries(LineSeries, {
-        color: '#4CC3F7',
+        color: palette.accent,
         lineWidth: 2,
         title: 'MACD',
       });
@@ -189,7 +192,7 @@ export function IndicatorCharts({ indicators }: IndicatorChartsProps) {
       );
 
       const signalLine = chart.addSeries(LineSeries, {
-        color: '#60A5FA',
+        color: palette.accent2,
         lineWidth: 1,
         title: 'Signal',
       });
@@ -243,29 +246,34 @@ export function IndicatorCharts({ indicators }: IndicatorChartsProps) {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <div className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]">
-        <div className="flex items-center justify-between border-b border-[#1D2836] px-3 py-2 text-xs">
-          <span className="font-medium text-[#E8EFF7]">RSI (14)</span>
-          <span className="font-mono-num text-[11px] text-[#A5B3C4]">OB 70 · OS 30</span>
+      <div className="overflow-hidden border border-rule bg-paper-2">
+        <div className="flex items-center justify-between border-b border-rule px-3 py-2 text-xs">
+          <span className="font-medium text-ink">RSI (14)</span>
+          <span className="flex items-center gap-2 font-mono-num text-[11px] text-muted">
+            <span>OB 70</span>
+            <span>OS 30</span>
+          </span>
         </div>
         <div
           ref={rsiRef}
-          className="w-full overflow-hidden bg-[#0E151E]"
+          className="w-full overflow-hidden bg-paper-2"
           style={{ minHeight: '150px' }}
           aria-label="RSI 14 synchronized oscillator chart"
         />
       </div>
 
-      <div className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]">
-        <div className="flex items-center justify-between border-b border-[#1D2836] px-3 py-2 text-xs">
-          <span className="font-medium text-[#E8EFF7]">MACD (12, 26, 9)</span>
-          <span className="font-mono-num text-[11px] text-[#A5B3C4]">
-            <span className="text-[#4CC3F7]">MACD</span> · <span className="text-sky-400">Signal</span> · Hist
+      <div className="overflow-hidden border border-rule bg-paper-2">
+        <div className="flex items-center justify-between border-b border-rule px-3 py-2 text-xs">
+          <span className="font-medium text-ink">MACD (12, 26, 9)</span>
+          <span className="flex items-center gap-2 font-mono-num text-[11px] text-muted">
+            <span className="text-accent">MACD</span>
+            <span className="text-accent-2">Signal</span>
+            <span>Hist</span>
           </span>
         </div>
         <div
           ref={macdRef}
-          className="w-full overflow-hidden bg-[#0E151E]"
+          className="w-full overflow-hidden bg-paper-2"
           style={{ minHeight: '150px' }}
           aria-label="MACD 12 26 9 synchronized chart"
         />
