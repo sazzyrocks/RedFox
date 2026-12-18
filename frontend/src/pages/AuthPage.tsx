@@ -15,7 +15,7 @@ const SPECIMEN_DESK_ROWS = [
     last: '589.42',
     change: '+0.64%',
     positive: true,
-    band5d: '583.10 – 596.80',
+    band5d: '583.10 to 596.80',
   },
   {
     ticker: 'NVDA',
@@ -23,7 +23,7 @@ const SPECIMEN_DESK_ROWS = [
     last: '138.25',
     change: '+2.18%',
     positive: true,
-    band5d: '131.40 – 146.90',
+    band5d: '131.40 to 146.90',
   },
   {
     ticker: 'AAPL',
@@ -31,7 +31,7 @@ const SPECIMEN_DESK_ROWS = [
     last: '229.80',
     change: '-0.37%',
     positive: false,
-    band5d: '224.50 – 234.10',
+    band5d: '224.50 to 234.10',
   },
 ];
 
@@ -90,67 +90,65 @@ export function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col justify-between bg-[#080D14] px-4 py-8 text-[#E8EFF7] lg:px-8">
+    <div className="flex min-h-[100dvh] flex-col justify-between bg-paper px-4 py-8 text-ink lg:px-8">
       <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-10 lg:grid-cols-12">
-        {/* Left Editorial Overview Column */}
         <section className="space-y-6 lg:col-span-7">
           <div className="flex items-center gap-4">
             <RedFoxLogo className="h-14 w-14" />
             <div>
-              <div className="text-xs font-medium tracking-wide text-[#4CC3F7]">
+              <div className="text-xs font-medium text-accent">
                 RedFox Terminal
               </div>
-              <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-[#E8EFF7] sm:text-3xl">
+              <h1 className="mt-0.5 text-2xl font-medium tracking-tight text-ink sm:text-3xl">
                 Equity Research &amp; Portfolio Risk
               </h1>
             </div>
           </div>
 
-          <p className="max-w-lg text-sm leading-relaxed text-[#A5B3C4]">
+          <p className="max-w-lg text-sm leading-relaxed text-ink-2">
             Multi-horizon price forecasts, technical market structure, and portfolio VaR
             telemetry in a unified research workspace.
           </p>
 
-          {/* Hairline Specimen Market Table */}
-          <div className="overflow-hidden rounded-md border border-[#1D2836] bg-[#0E151E]">
-            <div className="flex items-center justify-between border-b border-[#1D2836] bg-[#0A1018] px-3.5 py-2 text-[11px] font-medium text-[#7E8FA3]">
+          <div className="overflow-hidden border border-rule bg-paper-2">
+            <div className="flex items-center justify-between border-b border-rule bg-paper-3 px-3.5 py-2 text-xs font-medium text-muted">
               <span>Specimen Coverage</span>
               <span className="font-mono-num">5D Horizon</span>
             </div>
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#1D2836] text-[11px] font-medium text-[#7E8FA3]">
+                <tr className="border-b border-rule text-xs font-medium text-muted">
                   <th className="px-3.5 py-2 font-medium">Ticker</th>
                   <th className="px-3.5 py-2 text-right font-medium">Last</th>
                   <th className="px-3.5 py-2 text-right font-medium">1D Chg</th>
                   <th className="px-3.5 py-2 text-right font-medium">Forecast Band</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1D2836]">
+              <tbody className="divide-y divide-rule-2">
                 {SPECIMEN_DESK_ROWS.map((row) => (
-                  <tr key={row.ticker} className="hover:bg-[#141D28]/50">
+                  <tr key={row.ticker} className="transition-colors hover:bg-paper-3/60">
                     <td className="px-3.5 py-2.5">
                       <div className="flex items-baseline gap-2">
-                        <span className="font-mono-num font-semibold text-[#E8EFF7]">
+                        <span className="font-mono-num font-medium text-ink">
                           {row.ticker}
                         </span>
-                        <span className="hidden truncate text-[11px] text-[#7E8FA3] sm:inline">
+                        <span className="hidden truncate text-xs text-muted sm:inline">
                           {row.name}
                         </span>
                       </div>
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono-num text-[#E8EFF7]">
+                    <td className="px-3.5 py-2.5 text-right font-mono-num text-ink">
                       ${row.last}
                     </td>
                     <td
                       className={cn(
                         'px-3.5 py-2.5 text-right font-mono-num font-medium',
-                        row.positive ? 'text-[#34D399]' : 'text-[#F87171]'
+                        row.positive ? 'text-bullish' : 'text-bearish'
                       )}
                     >
                       {row.change}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono-num text-[#A5B3C4]">
+                    <td className="px-3.5 py-2.5 text-right font-mono-num text-ink-2">
                       {row.band5d}
                     </td>
                   </tr>
@@ -164,24 +162,23 @@ export function AuthPage() {
               type="button"
               onClick={handleDemo}
               disabled={demoLoading || submitting}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-[#4CC3F7] px-4 py-2.5 text-sm font-medium text-[#04121C] transition-colors hover:bg-[#6FD2F9] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition-colors hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
             >
-              <span>{demoLoading ? 'Launching Demo...' : 'Explore Demo Portfolio'}</span>
+              <span>{demoLoading ? 'Launching Demo…' : 'Explore Demo Portfolio'}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
-            <span className="text-xs text-[#7E8FA3]">
+            <span className="text-xs text-muted">
               Pre-seeded with multi-sector positions &amp; audit history
             </span>
           </div>
         </section>
 
-        {/* Right Flat Sign-In / Create Account Form */}
         <section className="lg:col-span-5">
-          <div className="rounded-md border border-[#1D2836] bg-[#0E151E] p-6">
+          <div className="border border-rule bg-paper-2 p-6">
             <div
               role="tablist"
               aria-label="Authentication mode"
-              className="mb-5 grid grid-cols-2 gap-1 rounded-md border border-[#1D2836] bg-[#080D14] p-1"
+              className="mb-5 grid grid-cols-2 gap-1 border border-rule bg-paper-3 p-1"
             >
               <button
                 type="button"
@@ -192,10 +189,10 @@ export function AuthPage() {
                   setError(null);
                 }}
                 className={cn(
-                  'rounded py-1.5 text-xs font-medium transition-colors',
+                  'py-1.5 text-xs font-medium transition-colors',
                   mode === 'login'
-                    ? 'bg-[#141D28] text-[#E8EFF7]'
-                    : 'text-[#A5B3C4] hover:text-[#E8EFF7]'
+                    ? 'bg-paper-2 text-ink'
+                    : 'text-muted hover:text-ink'
                 )}
               >
                 Sign In
@@ -209,10 +206,10 @@ export function AuthPage() {
                   setError(null);
                 }}
                 className={cn(
-                  'rounded py-1.5 text-xs font-medium transition-colors',
+                  'py-1.5 text-xs font-medium transition-colors',
                   mode === 'register'
-                    ? 'bg-[#141D28] text-[#E8EFF7]'
-                    : 'text-[#A5B3C4] hover:text-[#E8EFF7]'
+                    ? 'bg-paper-2 text-ink'
+                    : 'text-muted hover:text-ink'
                 )}
               >
                 Create Account
@@ -222,7 +219,7 @@ export function AuthPage() {
             {error && (
               <div
                 role="alert"
-                className="mb-4 rounded-md border border-[#F87171]/40 bg-[#F87171]/10 px-3 py-2 text-xs text-[#FCA5A5]"
+                className="mb-4 border border-bearish/40 bg-bearish/10 px-3 py-2 text-xs text-bearish"
               >
                 {error}
               </div>
@@ -233,7 +230,7 @@ export function AuthPage() {
                 <div>
                   <label
                     htmlFor="auth-name"
-                    className="mb-1.5 block text-xs font-medium text-[#A5B3C4]"
+                    className="mb-1.5 block text-xs font-medium text-ink-2"
                   >
                     Full name
                   </label>
@@ -246,7 +243,7 @@ export function AuthPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Claire Vance"
-                    className="h-10 w-full rounded-md border border-[#1D2836] bg-[#080D14] px-3 text-sm text-[#E8EFF7] placeholder-[#7E8FA3] focus:border-[#4CC3F7] focus:outline-none"
+                    className="h-10 w-full border border-rule bg-paper px-3 text-sm text-ink placeholder-muted focus:border-accent focus:outline-none"
                   />
                 </div>
               )}
@@ -254,7 +251,7 @@ export function AuthPage() {
               <div>
                 <label
                   htmlFor="auth-email"
-                  className="mb-1.5 block text-xs font-medium text-[#A5B3C4]"
+                  className="mb-1.5 block text-xs font-medium text-ink-2"
                 >
                   Email address
                 </label>
@@ -270,7 +267,7 @@ export function AuthPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="analyst@redfox.ai"
-                  className="h-10 w-full rounded-md border border-[#1D2836] bg-[#080D14] px-3 text-sm text-[#E8EFF7] placeholder-[#7E8FA3] focus:border-[#4CC3F7] focus:outline-none"
+                  className="h-10 w-full border border-rule bg-paper px-3 text-sm text-ink placeholder-muted focus:border-accent focus:outline-none"
                 />
               </div>
 
@@ -278,12 +275,12 @@ export function AuthPage() {
                 <div className="mb-1.5 flex items-center justify-between">
                   <label
                     htmlFor="auth-password"
-                    className="block text-xs font-medium text-[#A5B3C4]"
+                    className="block text-xs font-medium text-ink-2"
                   >
                     Password
                   </label>
                   {mode === 'register' && (
-                    <span id="password-hint" className="text-[11px] text-[#7E8FA3]">
+                    <span id="password-hint" className="text-xs text-muted">
                       Minimum 8 characters
                     </span>
                   )}
@@ -300,14 +297,14 @@ export function AuthPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="h-10 w-full rounded-md border border-[#1D2836] bg-[#080D14] pl-3 pr-10 text-sm text-[#E8EFF7] placeholder-[#7E8FA3] focus:border-[#4CC3F7] focus:outline-none"
+                    className="h-10 w-full border border-rule bg-paper pl-3 pr-10 text-sm text-ink placeholder-muted focus:border-accent focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-pressed={showPassword}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#A5B3C4] hover:text-[#E8EFF7]"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted transition-colors hover:text-ink"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -321,26 +318,26 @@ export function AuthPage() {
               <button
                 type="submit"
                 disabled={submitting || demoLoading}
-                className="mt-1 flex h-10 w-full items-center justify-center rounded-md border border-[#2A394C] bg-[#141D28] text-sm font-medium text-[#E8EFF7] transition-colors hover:border-[#4CC3F7] hover:bg-[#18232F] disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-1 flex h-10 w-full items-center justify-center border border-rule bg-paper-3 text-sm font-medium text-ink transition-colors hover:border-accent hover:bg-paper disabled:cursor-not-allowed disabled:opacity-55"
               >
                 {submitting
                   ? mode === 'login'
-                    ? 'Signing In...'
-                    : 'Creating Account...'
+                    ? 'Signing In…'
+                    : 'Creating Account…'
                   : mode === 'login'
                     ? 'Sign In'
                     : 'Create Account'}
               </button>
             </form>
 
-            <div className="mt-5 border-t border-[#1D2836] pt-4 text-center text-xs text-[#7E8FA3]">
-              Demo credentials: <code className="font-mono-num text-[#A5B3C4]">demo@redfox.ai</code>
+            <div className="mt-5 border-t border-rule pt-4 text-center text-xs text-muted">
+              Demo credentials: <code className="font-mono-num text-ink-2">demo@redfox.ai</code>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="mx-auto mt-8 w-full max-w-5xl border-t border-[#1D2836] pt-4 text-center text-[11px] text-[#7E8FA3]">
+      <footer className="mx-auto mt-8 w-full max-w-5xl border-t border-rule pt-4 text-center text-xs text-muted">
         Analytical predictions only — not financial advice.
       </footer>
     </div>
