@@ -31,7 +31,7 @@ export function RedFoxLogo({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#2A394C] bg-[#141D28]',
+        'rf-logo-photo h-8 w-8 shrink-0',
         className
       )}
       aria-hidden="true"
@@ -39,6 +39,8 @@ export function RedFoxLogo({ className }: { className?: string }) {
       <img
         src="/redfox-logo.png"
         alt=""
+        width={32}
+        height={32}
         loading="eager"
         decoding="async"
         className="block h-full w-full object-cover object-center"
@@ -140,42 +142,39 @@ export function AppShell() {
       : FALLBACK_WATCHLIST.map((ticker) => ({ ticker }));
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[#080D14] text-[#E8EFF7]">
+    <div className="flex min-h-[100dvh] flex-col bg-paper text-ink">
       <a
         href="#main-content"
-        className="visually-hidden rounded-md bg-[#4CC3F7] px-3 py-2 text-xs font-semibold text-[#04121C]"
+        className="visually-hidden bg-accent px-3 py-2 text-xs font-medium text-accent-ink"
       >
         Skip to main content
       </a>
 
       <div className="flex flex-1">
-        {/* Mobile Backdrop */}
         {mobileNavOpen && (
           <div
-            className="fixed inset-0 z-30 bg-black/70 lg:hidden"
+            className="fixed inset-0 z-30 bg-paper-3/80 lg:hidden"
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
         )}
 
-        {/* Slim Left Navigation Rail */}
         <aside
           id="primary-rail"
           aria-label="Workspace sidebar"
           className={cn(
-            'fixed inset-y-0 left-0 z-40 flex w-56 shrink-0 flex-col border-r border-[#1D2836] bg-[#0A1018] transition-transform duration-150 lg:static lg:translate-x-0',
+            'fixed inset-y-0 left-0 z-40 flex w-56 shrink-0 flex-col border-r border-rule bg-paper-3 transition-transform duration-150 lg:static lg:translate-x-0',
             mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
           )}
         >
-          {/* Brand Header */}
-          <div className="flex h-12 items-center justify-between border-b border-[#1D2836] px-3.5">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-12 items-center justify-between border-b border-rule px-3.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <RedFoxLogo className="h-7 w-7" />
               <div className="min-w-0 leading-tight">
-                <div className="truncate text-sm font-semibold tracking-tight text-[#E8EFF7]">
+                <div className="truncate text-sm font-medium text-ink">
                   RedFox
                 </div>
-                <div className="truncate text-[10px] font-medium text-[#7E8FA3]">
+                <div className="truncate text-[11px] text-muted">
                   Market &amp; Portfolio
                 </div>
               </div>
@@ -183,14 +182,13 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setMobileNavOpen(false)}
-              className="rounded-md p-1 text-[#A5B3C4] hover:bg-[#141D28] hover:text-[#E8EFF7] lg:hidden"
+              className="p-1 text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink lg:hidden"
               aria-label="Close navigation menu"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Primary Navigation */}
           <nav aria-label="Primary" className="py-2">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -204,8 +202,8 @@ export function AppShell() {
                     cn(
                       'flex items-center gap-2.5 border-l-2 px-3.5 py-2 text-[13px] font-medium transition-colors',
                       isActive
-                        ? 'border-[#4CC3F7] bg-[#141D28] text-white'
-                        : 'border-transparent text-[#A5B3C4] hover:bg-[#141D28]/50 hover:text-[#E8EFF7]'
+                        ? 'border-accent bg-paper-2 text-ink'
+                        : 'border-transparent text-ink-2 hover:bg-paper-2/60 hover:text-ink'
                     )
                   }
                 >
@@ -214,7 +212,7 @@ export function AppShell() {
                       <Icon
                         className={cn(
                           'h-4 w-4 shrink-0',
-                          isActive ? 'text-[#4CC3F7]' : 'text-[#7E8FA3]'
+                          isActive ? 'text-accent' : 'text-muted'
                         )}
                         aria-hidden="true"
                       />
@@ -226,15 +224,14 @@ export function AppShell() {
             })}
           </nav>
 
-          {/* Vertical Watchlist Rows */}
-          <div className="flex-1 overflow-y-auto border-t border-[#1D2836]">
-            <div className="flex items-center justify-between px-3.5 py-2 text-[11px] font-medium text-[#7E8FA3]">
+          <div className="flex-1 overflow-y-auto border-t border-rule">
+            <div className="flex items-center justify-between px-3.5 py-2 text-xs font-medium text-muted">
               <span>Watchlist</span>
-              <span className="font-mono-num text-[10px] text-[#7E8FA3]">
+              <span className="font-mono-num text-[11px] text-muted">
                 {watchlistRows.length}
               </span>
             </div>
-            <div className="divide-y divide-[#1D2836]/60 border-t border-[#1D2836]/60">
+            <div className="divide-y divide-rule-2 border-t border-rule-2">
               {watchlistRows.map((item) => {
                 const active = selectedTicker === item.ticker;
                 return (
@@ -245,18 +242,18 @@ export function AppShell() {
                     className={cn(
                       'flex w-full items-center justify-between gap-2 border-l-2 px-3.5 py-1.5 text-left transition-colors',
                       active
-                        ? 'border-[#4CC3F7] bg-[#141D28] text-white'
-                        : 'border-transparent text-[#A5B3C4] hover:bg-[#141D28]/50 hover:text-[#E8EFF7]'
+                        ? 'border-accent bg-paper-2 text-ink'
+                        : 'border-transparent text-ink-2 hover:bg-paper-2/60 hover:text-ink'
                     )}
                   >
-                    <span className="font-mono-num text-xs font-medium tracking-tight">
+                    <span className="font-mono-num text-xs font-medium">
                       {item.ticker}
                     </span>
                     {typeof item.changePercent === 'number' ? (
                       <span
                         className={cn(
                           'font-mono-num text-[11px]',
-                          item.changePercent >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'
+                          item.changePercent >= 0 ? 'text-bullish' : 'text-bearish'
                         )}
                       >
                         {item.changePercent >= 0 ? '+' : ''}
@@ -265,11 +262,13 @@ export function AppShell() {
                     ) : (
                       <span
                         className={cn(
-                          'h-1.5 w-1.5 rounded-full',
-                          active ? 'bg-[#4CC3F7]' : 'bg-transparent'
+                          'font-mono-num text-[11px]',
+                          active ? 'text-accent' : 'text-transparent'
                         )}
                         aria-hidden="true"
-                      />
+                      >
+                        [active]
+                      </span>
                     )}
                   </button>
                 );
@@ -278,10 +277,8 @@ export function AppShell() {
           </div>
         </aside>
 
-        {/* Main Content Column */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Compact Top Bar */}
-          <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-[#1D2836] bg-[#080D14]/95 px-4 backdrop-blur lg:px-5">
+          <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-rule bg-paper/95 px-4 lg:px-5">
             <div className="flex flex-1 items-center gap-2.5">
               <button
                 type="button"
@@ -289,12 +286,11 @@ export function AppShell() {
                 aria-expanded={mobileNavOpen}
                 aria-controls="primary-rail"
                 aria-label="Open navigation menu"
-                className="rounded-md border border-[#1D2836] bg-[#0E151E] p-1.5 text-[#A5B3C4] hover:border-[#2A394C] hover:text-[#E8EFF7] lg:hidden"
+                className="border border-rule bg-paper-2 p-1.5 text-ink-2 transition-colors hover:border-muted hover:text-ink lg:hidden"
               >
                 <Menu className="h-4 w-4" aria-hidden="true" />
               </button>
 
-              {/* Ticker Search */}
               <div ref={searchContainerRef} className="relative w-full max-w-sm">
                 <search>
                   <form
@@ -312,7 +308,7 @@ export function AppShell() {
                     </label>
                     <div className="relative">
                       <Search
-                        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7E8FA3]"
+                        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
                         aria-hidden="true"
                       />
                       <input
@@ -329,12 +325,12 @@ export function AppShell() {
                             setSearchOpen(false);
                           }
                         }}
-                        placeholder="Search ticker (NVDA, AAPL, SPY)..."
+                        placeholder="Search ticker (NVDA, AAPL, SPY)…"
                         autoComplete="off"
                         spellCheck={false}
                         autoCapitalize="none"
                         enterKeyHint="search"
-                        className="h-8 w-full rounded-md border border-[#1D2836] bg-[#0E151E] pl-8 pr-2.5 text-xs text-[#E8EFF7] placeholder-[#7E8FA3] focus:border-[#2A394C] focus:outline-none"
+                        className="h-8 w-full border border-rule bg-paper-2 pl-8 pr-2.5 text-xs text-ink placeholder-muted focus:border-accent focus:outline-none"
                       />
                     </div>
                   </form>
@@ -344,14 +340,14 @@ export function AppShell() {
                   <div
                     role="listbox"
                     aria-label="Ticker search results"
-                    className="absolute left-0 right-0 top-9 z-50 max-h-72 overflow-auto rounded-md border border-[#2A394C] bg-[#0E151E] py-1"
+                    className="absolute left-0 right-0 top-9 z-50 max-h-72 overflow-auto border border-rule bg-paper-2 py-1"
                   >
                     {searching ? (
-                      <div className="px-3 py-2 text-xs text-[#A5B3C4]">Searching universe...</div>
+                      <div className="px-3 py-2 text-xs text-muted">Searching universe…</div>
                     ) : searchResults.length === 0 ? (
-                      <div className="px-3 py-2 text-xs text-[#A5B3C4]">
+                      <div className="px-3 py-2 text-xs text-muted">
                         No matches. Press Enter to load{' '}
-                        <span className="font-mono-num text-[#E8EFF7]">
+                        <span className="font-mono-num text-ink">
                           {searchQuery.toUpperCase()}
                         </span>
                       </div>
@@ -361,16 +357,16 @@ export function AppShell() {
                           key={item.ticker}
                           type="button"
                           onClick={() => handleSelectTicker(item.ticker)}
-                          className="flex w-full items-center justify-between px-3 py-1.5 text-left text-xs hover:bg-[#141D28]"
+                          className="flex w-full items-center justify-between px-3 py-1.5 text-left text-xs transition-colors hover:bg-paper-3"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <span className="font-mono-num font-semibold text-[#4CC3F7]">
+                            <span className="font-mono-num font-medium text-accent">
                               {item.ticker}
                             </span>
-                            <span className="truncate text-[#E8EFF7]">{item.name}</span>
+                            <span className="truncate text-ink">{item.name}</span>
                           </div>
                           {item.sector && (
-                            <span className="ml-2 shrink-0 text-[11px] text-[#7E8FA3]">
+                            <span className="ml-2 shrink-0 text-[11px] text-muted">
                               {item.sector}
                             </span>
                           )}
@@ -382,21 +378,19 @@ export function AppShell() {
               </div>
             </div>
 
-            {/* Active Symbol + Compact User Menu + Sign Out */}
             <div className="flex items-center gap-2">
-              <div className="hidden items-center gap-1.5 rounded-md border border-[#1D2836] bg-[#0E151E] px-2.5 py-1 text-xs sm:flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#4CC3F7]" aria-hidden="true" />
-                <span className="text-[#7E8FA3]">Active</span>
-                <span className="font-mono-num font-medium text-[#E8EFF7]">{selectedTicker}</span>
+              <div className="hidden items-center gap-2 border border-rule bg-paper-2 px-2.5 py-1 text-xs sm:flex">
+                <span className="text-muted">Active</span>
+                <span className="font-mono-num font-medium text-accent">{selectedTicker}</span>
               </div>
 
-              <div className="flex items-center gap-2 rounded-md border border-[#1D2836] bg-[#0E151E] px-2.5 py-1">
+              <div className="flex items-center gap-2 border border-rule bg-paper-2 px-2.5 py-1">
                 {isDemoAccount && (
-                  <span className="rounded bg-[#4CC3F7]/15 px-1.5 py-0.5 font-mono-num text-[10px] font-medium uppercase tracking-wide text-[#4CC3F7]">
+                  <span className="border border-accent/40 bg-accent/15 px-1.5 py-0.5 font-mono-num text-[11px] font-medium text-accent">
                     Demo
                   </span>
                 )}
-                <span className="max-w-[130px] truncate text-xs font-medium text-[#E8EFF7]">
+                <span className="max-w-[130px] truncate text-xs font-medium text-ink">
                   {user?.name || user?.email || 'Analyst'}
                 </span>
               </div>
@@ -404,7 +398,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={logout}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#1D2836] bg-[#0E151E] px-2.5 py-1 text-xs font-medium text-[#A5B3C4] transition-colors hover:border-[#2A394C] hover:text-[#E8EFF7]"
+                className="inline-flex items-center gap-1.5 border border-rule bg-paper-2 px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-muted hover:text-ink"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Sign Out</span>
@@ -412,13 +406,11 @@ export function AppShell() {
             </div>
           </header>
 
-          {/* Main Workspace Canvas */}
           <main id="main-content" tabIndex={-1} className="flex-1 p-4 lg:p-5">
             <Outlet />
           </main>
 
-          {/* Clean Disclaimer Bar */}
-          <footer className="border-t border-[#1D2836] bg-[#080D14] px-4 py-2.5 text-[11px] text-[#7E8FA3] lg:px-5">
+          <footer className="border-t border-rule bg-paper px-4 py-2.5 text-xs text-muted lg:px-5">
             Analytical predictions only — not financial advice.
           </footer>
         </div>
