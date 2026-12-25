@@ -1,4 +1,4 @@
-# RedFox — *Predict. Analyse. Track. Learn.*
+# RedFox *Predict. Analyse. Track. Learn.*
 
 RedFox is a full-stack quantitative market analysis, portfolio tracking, risk analytics, and ML prediction evaluation platform.
 
